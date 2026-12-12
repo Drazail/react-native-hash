@@ -24,7 +24,7 @@ jobs:
           node - "$RUNNER_TEMP/package.json" <<'NODE'
           const [{files}] = require(process.argv[2]);
           const paths = files.map(file => file.path);
-          for (const file of ['index.js', 'index.d.ts', 'ios/RnHash.m',
+          for (const file of ['index.js', 'index.d.ts', 'Package.swift', 'ios/RnHash.h', 'ios/RnHash.m',
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
           }
@@ -46,7 +46,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android toolchain
-        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.2.13676358'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
       - name: Install packed library in the example
         run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
       - name: Build Android example

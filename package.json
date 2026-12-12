@@ -4,6 +4,9 @@
   "version": "3.0.3",
   "description": "A hashing library for react-native",
   "main": "index.js",
+  "swiftpmConfig": {
+    "name": "RNHash"
+  },
   "scripts": {
     "test": "jest"
   },
