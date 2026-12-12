@@ -7,14 +7,14 @@
 ---
 ## Compatibility
 
-This checkout supports React Native 0.88.2+ in the 0.88 series and React Native 0.89.x with React 19.3. Expo SDK 58 uses React Native 0.88.2. The published 3.0.3 package declares React Native 0.70.x. For the compatibility candidate, build and install a tarball from this checkout.
+Version 4.0.0 supports React Native 0.88.2 and later 0.88 patches, plus React Native 0.89.x, with React 19.3. Expo SDK 58 is verified with React Native 0.88.2.
 
 ## Run the example
 
 From the repository root, run `npm pack`. Copy `example/` to a fresh directory outside this repository, then run the following from the copy:
 
 ```sh
-npm install --save --package-lock=false /absolute/path/to/react-native-hash-3.0.3.tgz
+npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.0.0.tgz
 npm run android
 ```
 

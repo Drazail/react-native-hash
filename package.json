@@ -1,7 +1,7 @@
 {
   "name": "react-native-hash",
   "title": "React Native Hash",
-  "version": "3.0.3",
+  "version": "4.0.0",
   "description": "A hashing library for react-native",
   "main": "index.js",
   "swiftpmConfig": {
