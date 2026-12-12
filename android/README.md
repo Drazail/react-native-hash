@@ -1,14 +1,12 @@
-README
-======
+# Android
 
-If you want to publish the lib as a maven dependency, follow these steps before publishing a new version to npm:
+The React Native app autolinks the library from the npm package. To verify the
+native module, use the packed example and the Android smoke job described by
+the [compatibility workflow](../.github/workflows/compatibility.yml).
 
-1. Be sure to have the Android [SDK](https://developer.android.com/studio/index.html) and [NDK](https://developer.android.com/ndk/guides/index.html) installed
-2. Be sure to have a `local.properties` file in this folder that points to the Android SDK and NDK
+With JDK 17 and the current Android SDK installed, run the library's Java tests
+from this directory:
+
+```sh
+./gradlew testDebugUnitTest
 ```
-ndk.dir=/Users/{username}/Library/Android/sdk/ndk-bundle
-sdk.dir=/Users/{username}/Library/Android/sdk
-```
-3. Delete the `maven` folder
-4. Run `./gradlew installArchives`
-5. Verify that latest set of generated files is in the maven folder with the correct version number

@@ -2,10 +2,10 @@ package com.drazail.RNHash;
 
 import androidx.annotation.NonNull;
 
-import com.drazail.RNHash.C.errorMessages;
 import com.drazail.RNHash.Utils.EventEmitter;
 import com.drazail.RNHash.Utils.FS;
 import com.drazail.RNHash.Utils.ToRunnable;
+import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
@@ -13,7 +13,7 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
-import com.facebook.react.bridge.WritableNativeMap;
+import com.facebook.react.bridge.WritableMap;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -31,8 +31,6 @@ import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileIsDirectory
 import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileNotFound;
 
 public class RnHashModule extends ReactContextBaseJavaModule {
-
-
     public RnHashModule(ReactApplicationContext reactContext) {
         super(reactContext);
     }
@@ -44,262 +42,163 @@ public class RnHashModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void hashFilesForFolder(
-            String uri, String algorithm, int minFileSize, int maxFileSize, String extensionFilter, int batchSize, int delay, final Promise callback) {
-
-        try {
-            ToRunnable runnable = new ToRunnable(() -> {
-                try {
-
-                    File file = new File(uri);
-
-                    if (file.isDirectory()) {
-                        WritableNativeMap hashMap = new WritableNativeMap();
-                        List<String> filesPaths = new ArrayList<>();
-                        int batchNumber = 0;
-                        int totalFiles;
-                        int batchedFiles = 0;
-                        FS.listFilesForFolder(
-                                new File(uri), minFileSize, maxFileSize, extensionFilter, filesPaths);
-                        totalFiles = filesPaths.size();
-                        for (String s : filesPaths) {
-                            FileInputStream inputStream = new FileInputStream(s);
-                            hashMap.putString(s, hash(inputStream, algorithm));
-                            batchedFiles += 1;
-                            if (batchSize != -1 && batchedFiles >= batchSize && (batchNumber * batchSize) + batchedFiles < totalFiles) {
-                                Thread.sleep(delay);
-                                WritableNativeMap batch = new WritableNativeMap();
-                                batch.putInt("FilesCount", totalFiles);
-                                batch.putBoolean("isFinalBatch", false);
-                                batch.putInt("batchNumber", batchNumber);
-                                batch.putMap("results", hashMap);
-                                EventEmitter.emit(RnHashModule.super.getReactApplicationContext(), C.eventName, batch);
-                                batchedFiles = 0;
-                                batchNumber += 1;
-                                hashMap = new WritableNativeMap();
-                            }
-                            if (batchSize != -1 && (batchNumber * batchSize) + batchedFiles >= totalFiles) {
-                                Thread.sleep(delay);
-                                WritableNativeMap finalBatch = new WritableNativeMap();
-                                finalBatch.putInt("FilesCount", totalFiles);
-                                finalBatch.putBoolean("isFinalBatch", true);
-                                finalBatch.putInt("batchNumber", batchNumber);
-                                finalBatch.putMap("results", hashMap);
-                                EventEmitter.emit(RnHashModule.super.getReactApplicationContext(), C.eventName, finalBatch);
-                                callback.resolve(null);
-                            }
-                        }
-
-                        if (batchSize == -1) {
-                            WritableNativeMap batch = new WritableNativeMap();
-                            batch.putInt("FilesCount", totalFiles);
-                            batch.putBoolean("isFinalBatch", true);
-                            batch.putInt("batchNumber", 0);
-                            batch.putMap("results", hashMap);
-                            callback.resolve(batch);
-                        }
-
-
-                    }
-
-                    if (!file.exists()) {
-                        String message = C.errorMessages.FileNotFound.name();
-                        rejectFileNotFound(callback, message);
-                    }
-
-                    if (file.exists() && !file.isDirectory()) {
-                        FileInputStream inputStream = new FileInputStream(uri);
-                        String hash = hash(inputStream, algorithm);
-                        WritableNativeMap hashMap = new WritableNativeMap();
-                        hashMap.putString("results", hash);
-                        WritableNativeMap batch = new WritableNativeMap();
-                        batch.putInt("FilesCount", 1);
-                        batch.putBoolean("isFinalBatch", true);
-                        batch.putInt("batchNumber", 0);
-                        batch.putMap("results", hashMap);
-                        callback.resolve(batch);
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    callback.reject(e);
-                }
-            });
-
-            runnable.run();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            callback.reject(e);
-        }
-    }
-
-    @ReactMethod
-    public void hashFilesForFolders(
-            ReadableArray uris, String algorithm, int minFileSize, int maxFileSize, String extensionFilter, int batchSize, int delay, final Promise callback) {
-
-        ToRunnable runnable = new ToRunnable(() -> {
+    public void hashFilesForFolder(String uri, String algorithm, int minFileSize, int maxFileSize,
+                                   String extensionFilter, int batchSize, int delay, Promise promise) {
+        new ToRunnable(() -> {
             try {
-                List<String> filesPaths = new ArrayList<>();
-                int totalFiles;
-                int batchNumber = 0;
-                int batchedFiles = 0;
-                WritableNativeMap hashMap = new WritableNativeMap();
-
-                for (int i = 0; i < uris.size(); i++) {
-                    String uri = uris.getString(i);
-                    FS.listFilesForFolder(
-                            new File(uri), minFileSize, maxFileSize, extensionFilter, filesPaths);
-                }
-
-                totalFiles = filesPaths.size();
-                if (batchSize != -1 && totalFiles == 0) {
-                    WritableNativeMap finalBatch = new WritableNativeMap();
-                    finalBatch.putInt("FilesCount", totalFiles);
-                    finalBatch.putBoolean("isFinalBatch", true);
-                    finalBatch.putInt("batchNumber", batchNumber);
-                    finalBatch.putMap("results", hashMap);
-                    EventEmitter.emit(RnHashModule.super.getReactApplicationContext(), C.eventName, finalBatch);
-                    callback.resolve(null);
+                File file = new File(uri);
+                if (!file.exists()) {
+                    rejectFileNotFound(promise, C.errorMessages.FileNotFound.name());
                     return;
                 }
-                for (int i = 0; i < totalFiles; i++) {
-
-
-                    String uri = filesPaths.get(i);
-                    FileInputStream inputStream = new FileInputStream(uri);
-                    hashMap.putString(uri, hash(inputStream, algorithm));
-                    batchedFiles += 1;
-
-
-                    if (batchSize != -1 && batchedFiles >= batchSize && (batchNumber * batchSize) + batchedFiles < totalFiles) {
-                        Thread.sleep(delay);
-                        WritableNativeMap batch = new WritableNativeMap();
-                        batch.putInt("FilesCount", totalFiles);
-                        batch.putBoolean("isFinalBatch", false);
-                        batch.putInt("batchNumber", batchNumber);
-                        batch.putMap("results", hashMap);
-                        EventEmitter.emit(RnHashModule.super.getReactApplicationContext(), C.eventName, batch);
-                        batchedFiles = 0;
-                        batchNumber += 1;
-                        hashMap = new WritableNativeMap();
-                    }
-
-                    if (batchSize != -1 && (batchNumber * batchSize) + batchedFiles >= totalFiles) {
-                        Thread.sleep(delay);
-                        WritableNativeMap finalBatch = new WritableNativeMap();
-                        finalBatch.putInt("FilesCount", totalFiles);
-                        finalBatch.putBoolean("isFinalBatch", true);
-                        finalBatch.putInt("batchNumber", batchNumber);
-                        finalBatch.putMap("results", hashMap);
-                        EventEmitter.emit(RnHashModule.super.getReactApplicationContext(), C.eventName, finalBatch);
-                        callback.resolve(null);
-                    }
-
-                    if (batchSize == -1) {
-                        WritableNativeMap batch = new WritableNativeMap();
-                        batch.putInt("FilesCount", totalFiles);
-                        batch.putBoolean("isFinalBatch", true);
-                        batch.putInt("batchNumber", 0);
-                        batch.putMap("results", hashMap);
-                        callback.resolve(batch);
-                    }
-
-
+                if (!file.isDirectory()) {
+                    // Preserve the existing result shape for callers passing a single file.
+                    WritableMap results = Arguments.createMap();
+                    results.putString("results", hashLocalFile(file, algorithm));
+                    promise.resolve(createBatch(1, true, 0, results));
+                    return;
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
-                callback.reject(e);
-            }
-        });
 
-        runnable.run();
+                List<String> paths = new ArrayList<>();
+                FS.listFilesForFolder(file, minFileSize, maxFileSize, extensionFilter, paths);
+                hashFolderPaths(paths, algorithm, batchSize, delay, promise);
+            } catch (Exception e) {
+                promise.reject(e);
+            }
+        }).run();
     }
 
+    @ReactMethod
+    public void hashFilesForFolders(ReadableArray uris, String algorithm, int minFileSize, int maxFileSize,
+                                    String extensionFilter, int batchSize, int delay, Promise promise) {
+        new ToRunnable(() -> {
+            try {
+                List<String> paths = new ArrayList<>();
+                for (int i = 0; i < uris.size(); i++) {
+                    File folder = new File(uris.getString(i));
+                    FS.listFilesForFolder(folder, minFileSize, maxFileSize, extensionFilter, paths);
+                }
+                hashFolderPaths(paths, algorithm, batchSize, delay, promise);
+            } catch (Exception e) {
+                promise.reject(e);
+            }
+        }).run();
+    }
+
+    private void hashFolderPaths(List<String> paths, String algorithm, int batchSize, int delay,
+                                 Promise promise) throws Exception {
+        int total = paths.size();
+        if (batchSize == -1) {
+            WritableMap results = hashPaths(paths, 0, total, algorithm);
+            promise.resolve(createBatch(total, true, 0, results));
+            return;
+        }
+
+        if (total == 0) {
+            EventEmitter.emit(getReactApplicationContext(), C.eventName,
+                    createBatch(0, true, 0, Arguments.createMap()));
+        }
+
+        int limit = Math.max(1, batchSize);
+        int batchNumber = 0;
+        for (int start = 0; start < total; ) {
+            int end = start + Math.min(limit, total - start);
+            WritableMap results = hashPaths(paths, start, end, algorithm);
+            Thread.sleep(delay);
+            EventEmitter.emit(getReactApplicationContext(), C.eventName,
+                    createBatch(total, end == total, batchNumber, results));
+            batchNumber++;
+            start = end;
+        }
+        promise.resolve(null);
+    }
+
+    private static WritableMap hashPaths(List<String> paths, int start, int end,
+                                         String algorithm) throws Exception {
+        WritableMap results = Arguments.createMap();
+        for (int i = start; i < end; i++) {
+            String path = paths.get(i);
+            results.putString(path, hashLocalFile(new File(path), algorithm));
+        }
+        return results;
+    }
+
+    private static WritableMap createBatch(int total, boolean isFinal, int batchNumber, WritableMap results) {
+        WritableMap batch = Arguments.createMap();
+        batch.putInt("FilesCount", total);
+        batch.putBoolean("isFinalBatch", isFinal);
+        batch.putInt("batchNumber", batchNumber);
+        batch.putMap("results", results);
+        return batch;
+    }
+
+    private static String hashLocalFile(File file, String algorithm) throws Exception {
+        try (InputStream stream = new FileInputStream(file)) {
+            return hash(stream, algorithm);
+        }
+    }
 
     @ReactMethod
-    public void hashFile(String uri, String algorithm, final Promise callback) {
-
+    public void hashFile(String uri, String algorithm, Promise promise) {
         try {
             File file = new File(uri);
-
             if (file.isDirectory()) {
-                String message = C.errorMessages.isDirectory.name();
-                throw new FileNotFoundException(message);
+                rejectFileIsDirectory(promise);
+                return;
             }
-
-            if (!file.exists()) {
-                String message = C.errorMessages.FileNotFound.name();
-                throw new FileNotFoundException(message);
-            }
-            FileInputStream inputStream = new FileInputStream(uri);
-
-            callback.resolve(hash(inputStream, algorithm));
+            promise.resolve(hashLocalFile(file, algorithm));
         } catch (FileNotFoundException e) {
-            String message = e.getMessage();
+            rejectFileNotFound(promise, uri);
+        } catch (Exception e) {
+            promise.reject(e);
+        }
+    }
 
-            if (message.equals(errorMessages.isDirectory.name())) {
-                rejectFileIsDirectory(callback);
-            } else {
-                rejectFileNotFound(callback, uri);
+    @ReactMethod
+    public void hashUrl(String url, String method, ReadableMap headers, String algorithm, Promise promise) {
+        new ToRunnable(() -> {
+            try {
+                promise.resolve(hashResponse(url, method, headers, algorithm));
+            } catch (Exception e) {
+                promise.reject(e);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-            callback.reject(e);
+        }).run();
+    }
+
+    private static String hashResponse(String url, String method, ReadableMap headers,
+                                       String algorithm) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setRequestMethod(method);
+            ReadableMapKeySetIterator keys = headers.keySetIterator();
+            while (keys.hasNextKey()) {
+                String key = keys.nextKey();
+                connection.setRequestProperty(key, headers.getString(key));
+            }
+            try (InputStream stream = connection.getInputStream()) {
+                return hash(stream, algorithm);
+            }
+        } finally {
+            connection.disconnect();
         }
     }
 
     @ReactMethod
-    public void hashUrl(String url, String method, ReadableMap headers, String algorithm, final Promise callback) {
-
-
+    public void hashString(String string, String algorithm, Promise promise) {
         try {
-            ToRunnable runnable = new ToRunnable(() -> {
-                try {
-                    HttpURLConnection connection;
-                    URL target = new URL(url);
-                    connection = (HttpURLConnection) target.openConnection();
-                    connection.setRequestMethod(method);
-                    for (
-                            ReadableMapKeySetIterator keyIterator = headers.keySetIterator();
-                            keyIterator.hasNextKey();
-                    ) {
-                        String key = keyIterator.nextKey();
-                        connection.setRequestProperty(key, headers.getString(key));
-                    }
-
-                    InputStream inputStream = connection.getInputStream();
-                    callback.resolve(hash(inputStream, algorithm));
-                } catch (Exception e) {
-                    callback.reject(e);
-                }
-            });
-            runnable.run();
+            InputStream stream = new ByteArrayInputStream(string.getBytes());
+            promise.resolve(hash(stream, algorithm));
         } catch (Exception e) {
-            e.printStackTrace();
-            callback.reject(e);
+            promise.reject(e);
         }
     }
 
     @ReactMethod
-    public void hashString(String string, String algorithm, final Promise callback) {
-
+    public void generateHmac(String message, String key, String algorithm, Promise promise) {
         try {
-            InputStream inputStream = new ByteArrayInputStream(string.getBytes());
-            callback.resolve(hash(inputStream, algorithm));
+            promise.resolve(hmac(message, key, algorithm));
         } catch (Exception e) {
-            e.printStackTrace();
-            callback.reject(e);
-        }
-    }
-
-    @ReactMethod
-    public void generateHmac(String message, String key, String algorithm, final Promise callback) {
-
-        try {
-            callback.resolve(hmac(message, key, algorithm));
-        } catch (Exception e) {
-            e.printStackTrace();
-            callback.reject(e);
+            promise.reject(e);
         }
     }
 }

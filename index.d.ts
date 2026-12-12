@@ -1,24 +1,26 @@
+export interface HashBatch {
+    FilesCount: number;
+    isFinalBatch: boolean;
+    batchNumber: number;
+    results: Record<string, string>;
+}
+
 declare namespace RNHash {
 
     function hashFile(uri: string, algorithm: string): Promise<string>;
-    /**
-     * 
-     * @param uri uri pointing to File or directory
-     * @param algorithm algorithm to be used for hashing
-     * @param minFileSize minimum file size to be hashed in bytes
-     * @param maxFileSize maximum file size to be hashed in bytes
-     * @param extensionFilter extension of files to be hashed, pass "" to ignore this option
-     * @param batchSize event batch size, pass -1 to retrieve all results on .then instead of events
-     * @returns Promise -- if batchSize is set to -1, the promise.resolve contains all the hashes, otherwise, it resolves to null.
-     */
+    function hashFilesForFolder(
+        uri: string, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: -1, delay: number
+    ): Promise<HashBatch>;
     function hashFilesForFolder(
         uri: string, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number
-    ): Promise<{ FilesCount: number, isFinalBatch: boolean, batchNumber: number, results: Record<string, string> }>;
+    ): Promise<HashBatch | null>;
 
     function hashFilesForFolders(
-        uri: Array<string>, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number
-    ): Promise<{ FilesCount: number, isFinalBatch: boolean, batchNumber: number, results: Record<string, string> }>;
-
+        uris: string[], algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: -1, delay: number
+    ): Promise<HashBatch>;
+    function hashFilesForFolders(
+        uris: string[], algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number
+    ): Promise<HashBatch | null>;
 
     function hashUrl(url: string, HTTPMethod: string, headers: Record<string, string>, algorithm: string): Promise<string>;
     function hashString(message: string, algorithm: string): Promise<string>;
@@ -45,6 +47,7 @@ export namespace CONSTANTS {
         export const HmacSHA256: 'HmacSHA256';
         export const HmacSHA384: 'HmacSHA384';
         export const HmacSHA512: 'HmacSHA512';
+        export const HmacKeccak: 'HmacKeccak';
         export const PBEwithHmacSHA: 'PBEwithHmacSHA';
         export const PBEwithHmacSHA1: 'PBEwithHmacSHA1';
         export const PBEwithHmacSHA224: 'PBEwithHmacSHA224';
@@ -53,7 +56,7 @@ export namespace CONSTANTS {
         export const PBEwithHmacSHA512: 'PBEwithHmacSHA512';
     }
     export namespace Events {
-        export const onBatchReccieved: string;
+        export const onBatchReccieved: 'RNHashBatch';
     }
 }
 
@@ -65,12 +68,12 @@ export function JSHash(message: string, algorithm: string): Promise<string>;
 export function JSHmac(message: string, secret: string, algorithm: string): Promise<string>;
 
 export function useHash(
-  hmacAlgo?: typeof CONSTANTS.HashAlgorithms[keyof typeof CONSTANTS.HashAlgorithms],
+  hashAlgo?: typeof CONSTANTS.HashAlgorithms[keyof typeof CONSTANTS.HashAlgorithms],
   initialMessage?: string
 ): [
   hashed: string,
-  setMessage: (message: string) => Promise<void>,
-  setAlgo: (algo: string) => Promise<void>
+  setAlgo: (algo: string) => void,
+  setMessage: (message: string) => void
 ];
 
 export function useHmac(
@@ -79,7 +82,7 @@ export function useHmac(
   initialSecret?: string
 ): [
   hashed: string,
-  setMessage: (message: string) => Promise<void>,
-  setAlgo: (algo: string) => Promise<void>,
-  setSecret: (secret: string) => Promise<void>
+  setAlgo: (algo: string) => void,
+  setMessage: (message: string) => void,
+  setSecret: (secret: string) => void
 ];

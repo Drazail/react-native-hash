@@ -1,3 +1,4 @@
 module.exports = {
-  presets: ['module:metro-react-native-babel-preset'],
+  browserslistConfigFile: false,
+  presets: ['module:@react-native/babel-preset'],
 };

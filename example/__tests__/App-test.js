@@ -1,14 +1,12 @@
-/**
- * @format
- */
-
-import 'react-native';
 import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
-// Note: test renderer must be required after react-native.
-import renderer from 'react-test-renderer';
-
-it('renders correctly', () => {
-  renderer.create(<App />);
+it('renders with the packed library', async () => {
+  let renderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<App />);
+  });
+  expect(renderer.toJSON()).toBeTruthy();
+  await ReactTestRenderer.act(() => renderer.unmount());
 });

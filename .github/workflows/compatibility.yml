@@ -1,0 +1,112 @@
+name: Compatibility
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm install
+      - run: npm test -- --runInBand --coverage=false
+      - name: Check npm package contents
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/package.json"
+          node - "$RUNNER_TEMP/package.json" <<'NODE'
+          const [{files}] = require(process.argv[2]);
+          const paths = files.map(file => file.path);
+          for (const file of ['index.js', 'index.d.ts', 'ios/RnHash.m',
+            'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
+            if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
+          }
+          if (paths.some(path => /^(Plans\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
+            throw new Error('Development files were included in the npm package');
+          }
+          NODE
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android toolchain
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;28.2.13676358'
+      - name: Install packed library in the example
+        run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
+      - name: Build Android example
+        working-directory: ${{ runner.temp }}/hash-example/android
+        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64
+      - name: Enable KVM for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run native and JavaScript smoke checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash example/smoke/android.sh "$RUNNER_TEMP/hash-example"
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        integration: [cocoapods, swiftpm]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install packed library in the example
+        run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          working-directory: ${{ runner.temp }}/hash-example
+          bundler-cache: true
+      - name: Build and run unsigned iOS simulator app
+        working-directory: ${{ runner.temp }}/hash-example
+        env:
+          INTEGRATION: ${{ matrix.integration }}
+        run: |
+          if [[ "$INTEGRATION" == 'cocoapods' ]]; then
+            (cd ios && bundle exec pod install)
+            project=(-workspace ios/example.xcworkspace)
+          else
+            bundle exec npx react-native spm add --yes --deintegrate
+            npx react-native spm update
+            project=(-project ios/example.xcodeproj)
+          fi
+
+          output="$RUNNER_TEMP/ios-build"
+          xcodebuild "${project[@]}" -scheme example -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
+            CODE_SIGNING_ALLOWED=NO build
+          simulator=$(xcrun simctl list devices available -j | node -e '
+            const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const simulator = Object.values(devices).flat().find(device => device.name.startsWith("iPhone"));
+            if (!simulator) throw new Error("No available iPhone simulator");
+            process.stdout.write(simulator.udid);
+          ')
+          bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/example.app" "$simulator"

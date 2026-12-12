@@ -5,15 +5,20 @@
 `$ npm install react-native-hash --save`
 
 ---
-## compatibility
+## Compatibility
 
-|           Criteria              | Release Version                |
-| ---------------------- | ------------------ |
-|  Android API < `16`       | unsupported                |
-| `16` <= Android API < `21`       | 1.x                |
-| Gradle >= `7`    | >= 2.0.1                |
+This checkout targets React Native 0.89.x with React 19.3. The published 3.0.3 package declares React Native 0.70.x. For the compatibility candidate, build and install a tarball from this checkout. Native hashing is available on Android. The JavaScript hashing and HMAC APIs also work when the native module is unavailable.
 
----
+## Run the example
+
+From the repository root, run `npm pack`. Copy `example/` to a fresh directory outside this repository, then run the following from the copy:
+
+```sh
+npm install --save --package-lock=false /absolute/path/to/react-native-hash-3.0.3.tgz
+npm run android
+```
+
+For iOS on macOS, install CocoaPods with `bundle install`, run `bundle exec pod install` in the copy's `ios/` directory, and run `npm run ios` from the example. The example demonstrates the JavaScript functions on iOS. For Android file and folder buttons, supply absolute paths the app can read.
 
 ## Usage
 
@@ -46,18 +51,11 @@ const EventName = CONSTANTS.Events.onBatchReccieved;
 ***
 # Cross Platform API
 
-[Native hashing](https://github.com/Drazail/react-native-hash/blob/master/README.md#android) is only implemented on Android, however, until I get around writing native modules for other platforms ( or if some kind soul makes a PR), you can use `JSHash` and `JSHmac`:
-
-***
-**NOTE**
-
-if you are using expo, `JSHash` and `JSHmac` should work out of the box, native implementations however, will require you to eject the project.
-***
-
+Use `JSHash` and `JSHmac` for JavaScript hashing and HMAC, including in Expo Go. Use an Android development build to call the [native methods](#android).
 
 #### Hash Algorithm :
 
-`"MD2" | "MD5"| "SHA-1"| "SHA-224" | "SHA-256" | "SHA-384" | "SHA-512"| "keccak"`
+`"MD5" | "SHA-1"| "SHA-224" | "SHA-256" | "SHA-384" | "SHA-512"| "keccak"`
 
 #### HMac Algorithm :
 
@@ -88,7 +86,7 @@ JSHmac("message", "SecretKey", CONSTANTS.HmacAlgorithms.HmacSHA256)
 
 - keccak implementation defaults to 512 and is not tested against all attack vectors.
 
-check out the [example](https://github.com/Drazail/react-native-hash/blob/f992bdb09b1df5652a3b1590ca6e903a077ad4e6/example/App.js#L88-L90) for more information.
+check out the [example](example/App.js) for more information.
 
 # React Hooks
 
@@ -100,8 +98,8 @@ useHash(
   initialMessage?: string = "hello World",
 ): [
   hashed: string,
-  setMessage: (message: string) => Promise<void>,
-  setAlgo: (algo: string) => Promise<void>
+  setAlgo: (algo: string) => void,
+  setMessage: (message: string) => void
 ];
 ```
 
@@ -112,9 +110,9 @@ useHmac(
   initialSecret?: string = "SecretKey",
 ): [
   hashed: string,
-  setMessage: (message: string) => Promise<void>,
-  setAlgo: (algo: string) => Promise<void>,
-  setSecret: (secret: string) => Promise<void>
+  setAlgo: (algo: string) => void,
+  setMessage: (message: string) => void,
+  setSecret: (secret: string) => void
 ];
 ```
 ## Usage
@@ -124,11 +122,7 @@ const [hashedMessage, setHashAlgo, setHashMessage] = useHash();
 const [hmac, setHmacAlgo, setHmacMessage, setHmacSecret] = useHmac();
 ```
 
-`hashedMessage` and `hmac` will update after a call to one of the setters is resolved.
-
-note that all the setter functions of these two hooks are async and will return a `promise`.
-
-check out the [example] for more information.
+The setters update React state. The digest updates on a subsequent render. See the [example app](example/App.js).
 
 
 ***
@@ -151,20 +145,21 @@ hashFile(uri: string, algorithm: string): Promise<string>;
 ```
 
 ```typescript
-hashFilesForFolder(uri: string, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number ):  Promise<{FilesCount:number, isFinalBatch: bool, batchNumber: number, results: Record<string, string>}>;
+hashFilesForFolder(uri: string, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number): Promise<HashBatch | null>;
+hashFilesForFolders(uris: string[], algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number): Promise<HashBatch | null>;
+
+interface HashBatch {
+  FilesCount: number;
+  isFinalBatch: boolean;
+  batchNumber: number;
+  results: Record<string, string>;
+}
 ```
 
-* pass an empty string `""` to the hashFilesForFolder as extensionFilter if you dont want to filter the results.
-* if you pass -1 as batchSize, the function will return a promise which resolves into an object with all hashes
-* if you pass any number other than -1 to batchSize, instead of returning the results, null will be returned, but when each batch is ready an event will be fired.
-* the delay parameter determines how many ms should the native thread waits before sending the next batch.
-* check `"press to hash Folder with events"` and `"press to hash Folder"` in the example app for more details
-
-```typescript
-hashFilesForFolders(uri: string, algorithm: string, minFileSize: number, maxFileSize: number, extensionFilter: string, batchSize: number, delay: number ):  Promise<{FilesCount:number, isFinalBatch: bool, batchNumber: number, results: Record<string, string>}>;
-```
-
-* behaves the same as the `hashFilesForFolder`, but reccieves an String array as first argument.
+- Pass an empty string to skip extension filtering. File sizes must be strictly between the minimum and maximum, in bytes.
+- Pass `-1` as `batchSize` to receive one aggregate result. An empty selection resolves with an empty results map.
+- In event mode, subscribe to `CONSTANTS.Events.onBatchReccieved` before calling. Batches are numbered from zero. The last batch has `isFinalBatch: true`, including when no files match, and the Promise resolves to `null`. Use a positive size to set the number of files per batch. Modes other than `-1` use at least one file per batch. The delay is measured in milliseconds.
+- For legacy callers, passing a file path directly to `hashFilesForFolder` returns the existing single-file envelope, with the digest at `result.results.results`. Use `hashFile` for a string digest.
 
 ```typescript
 hashUrl(url: string, HTTPMethod: string, headers: Record<string, string>, algorithm: string): Promise<string>;
@@ -181,9 +176,9 @@ generateHmac(message: string, key: string, algorithm: string): Promise<string>;
 #### Example
 
 ```javascript
-import RnHash, { CONSTANTS } from "react-native-hash";
+import RNHash, { CONSTANTS } from "react-native-hash";
 
-RnHash.hashFile("uri", CONSTANTS.HashAlgorithms.sha256)
+RNHash.hashFile("uri", CONSTANTS.HashAlgorithms.sha256)
   .then(hash => console.log(hash))
   .catch(e => console.log(e));
 
@@ -196,10 +191,10 @@ RNHash.hashFilesForFolders(
   -1,
   0
 )
-  .then(b => setFolderString(JSON.stringify(b)))
+  .then(batch => console.log(batch))
   .catch(er => console.log(er));
 
-  RNHash.hashFilesForFolder(
+RNHash.hashFilesForFolder(
   "uri",
   CONSTANTS.HashAlgorithms.sha256,
   0,
@@ -208,10 +203,10 @@ RNHash.hashFilesForFolders(
   -1,
   0
 )
-  .then(b => setFolderString(JSON.stringify(b)))
+  .then(batch => console.log(batch))
   .catch(er => console.log(er));
 
-RnHash.hashUrl(
+RNHash.hashUrl(
   "url",
   "HTTPMethod",
   { "Content-type": "application/json" },
@@ -220,7 +215,7 @@ RnHash.hashUrl(
   .then(hash => console.log(hash))
   .catch(e => console.log(e));
 
-RnHash.hashString("message", CONSTANTS.HashAlgorithms.sha256)
+RNHash.hashString("message", CONSTANTS.HashAlgorithms.sha256)
   .then(hash => console.log(hash))
   .catch(e => console.log(e));
 
@@ -229,7 +224,7 @@ RNHash.generateHmac("message", "secretKey", CONSTANTS.HmacAlgorithms.HmacSHA512)
   .catch(er => console.log(er));
 ```
 
-check out the [example](https://github.com/Drazail/react-native-hash/blob/6548c12f61d968aa4c647a1c98f06ca31e591381/example/App.js#L47-L54) for more information.
+check out the [example](example/App.js) for more information.
 
 
 ## Topics

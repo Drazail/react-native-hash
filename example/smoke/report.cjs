@@ -1,0 +1,45 @@
+const {createServer} = require('node:http');
+
+let timer;
+const server = createServer((request, response) => {
+  if (request.method === 'POST' && request.url === '/hash-url'
+    && request.headers['x-rnhash-fixture'] === 'compatibility') {
+    response.writeHead(200, {'Content-Type': 'application/octet-stream'});
+    response.write('a'.repeat(12000));
+    response.end('final-chunk');
+    return;
+  }
+
+  if (request.method !== 'POST' || request.url !== '/') {
+    response.writeHead(404).end();
+    return;
+  }
+
+  let text = '';
+  request.setEncoding('utf8');
+  request.on('data', chunk => { text += chunk; });
+  request.on('end', () => {
+    try {
+      const result = JSON.parse(text);
+      if (result.ok !== true) {
+        throw new Error(result.error || 'Simulator smoke check failed');
+      }
+      console.log('Packed-library smoke checks passed.');
+      response.writeHead(204).end();
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+      response.writeHead(400).end();
+    }
+    clearTimeout(timer);
+    server.close();
+  });
+});
+
+server.listen(8765, '127.0.0.1', () => {
+  timer = setTimeout(() => {
+    console.error('The app did not report a smoke result.');
+    process.exitCode = 1;
+    server.close();
+  }, 180000);
+});

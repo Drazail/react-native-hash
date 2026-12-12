@@ -73,3 +73,8 @@ buck-out/
 # Ruby / CocoaPods
 /ios/Pods/
 /vendor/bundle/
+
+# Local planning and agent guidance
+/Plans/
+/.AGENT
+/AGENTS.md

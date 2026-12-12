@@ -10,16 +10,16 @@ Pod::Spec.new do |s|
                   react-native-hash
                    DESC
   s.homepage     = "https://github.com/Drazail/react-native-hash"
-  s.license      = "MIT"
+  s.license      = { :type => package["license"], :file => "LICENSE" }
   # s.license    = { :type => "MIT", :file => "FILE_LICENSE" }
   s.authors      = { "Drazail" => "yourname@email.com" }
-  s.platforms    = { :ios => "9.0" }
+  s.platforms    = { :ios => "15.1" }
   s.source       = { :git => "https://github.com/Drazail/react-native-hash.git", :tag => "#{s.version}" }
 
   s.source_files = "ios/**/*.{h,m,swift}"
   s.requires_arc = true
 
-  s.dependency "React"
+  s.dependency "React-Core"
   # ...
   # s.dependency "..."
 end

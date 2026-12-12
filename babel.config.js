@@ -1,7 +1,4 @@
-
 module.exports = {
-    plugins: [
-        "@babel/plugin-transform-flow-strip-types",
-        "@babel/plugin-transform-modules-commonjs"
-    ]
-}
+  browserslistConfigFile: false,
+  presets: ['module:@react-native/babel-preset'],
+};
