@@ -1,0 +1,4 @@
+module RNHash {
+  header "RnHash.h"
+  export *
+}
