@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "HashSmoke",
+    "slug": "hash-smoke",
+    "scheme": "hash-smoke",
+    "android": {
+      "package": "com.example"
+    },
+    "ios": {
+      "bundleIdentifier": "com.example",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    }
+  }
+}

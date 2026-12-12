@@ -15,7 +15,8 @@ trap 'kill "$report_pid" 2>/dev/null || true' EXIT
 xcrun simctl launch "$simulator" "$bundle_id"
 
 if ! wait "$report_pid"; then
+  executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
   xcrun simctl spawn "$simulator" log show --last 5m \
-    --predicate 'process == "example"' --style compact | tail -n 100
+    --predicate "process == '$executable'" --style compact | tail -n 100
   exit 1
 fi

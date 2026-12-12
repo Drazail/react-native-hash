@@ -2,10 +2,15 @@
 set -euo pipefail
 
 consumer=$1
+mode=${2:-react-native}
 cd "$consumer"
 node smoke/report.cjs &
 report_pid=$!
-npm start -- --port 8081 > metro.log 2>&1 &
+case "$mode" in
+  react-native) npm start -- --port 8081 > metro.log 2>&1 & ;;
+  expo-go) node node_modules/expo/bin/cli start --go --localhost --port 8081 > metro.log 2>&1 & ;;
+  expo-dev-client) node node_modules/expo/bin/cli start --dev-client --localhost --port 8081 > metro.log 2>&1 & ;;
+esac
 metro_pid=$!
 
 cleanup() {
@@ -21,17 +26,28 @@ for ((attempt = 0; attempt < 60; attempt++)); do
 done
 curl -fsS http://localhost:8081/status >/dev/null
 
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb reverse tcp:8081 tcp:8081
 adb reverse tcp:8765 tcp:8765
-adb shell run-as com.example mkdir -p files/rn-hash-smoke/first files/rn-hash-smoke/second files/rn-hash-smoke/empty
-printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/first/one.txt >/dev/null
-printf hello | adb shell -T run-as com.example tee files/rn-hash-smoke/second/two.txt >/dev/null
-printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/second/three.txt >/dev/null
-adb shell am start -W -n com.example/.MainActivity
+if [[ "$mode" == expo-go ]]; then
+  adb install -r "$3"
+  adb shell am start -W -a android.intent.action.VIEW -d 'exp://127.0.0.1:8081' host.exp.exponent
+else
+  adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+  adb shell run-as com.example mkdir -p files/rn-hash-smoke/first files/rn-hash-smoke/second files/rn-hash-smoke/empty
+  printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/first/one.txt >/dev/null
+  printf hello | adb shell -T run-as com.example tee files/rn-hash-smoke/second/two.txt >/dev/null
+  printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/second/three.txt >/dev/null
+  if [[ "$mode" == expo-dev-client ]]; then
+    adb shell am start -W -a android.intent.action.VIEW \
+      -d 'hash-smoke://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.example
+  else
+    adb shell am start -W -n com.example/.MainActivity
+  fi
+fi
 
 if ! wait "$report_pid"; then
   tail -n 60 metro.log
   adb logcat -d -s ReactNativeJS ReactNative AndroidRuntime | tail -n 100
   exit 1
 fi
+echo "$mode smoke checks passed."

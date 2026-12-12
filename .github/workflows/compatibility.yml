@@ -37,6 +37,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: [react-native, expo]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -51,7 +55,17 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
       - name: Install packed library in the example
+        if: matrix.consumer == 'react-native'
         run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
+      - name: Install packed library in Expo SDK 58 and generate the Android project
+        if: matrix.consumer == 'expo'
+        run: |
+          bash example/smoke/prepare-expo.sh "$RUNNER_TEMP/hash-example"
+          cd "$RUNNER_TEMP/hash-example"
+          npx expo prebuild --platform android --no-install
+          npm install
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/expo-go.apk" \
+            https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.7/Expo-Go-58.0.7.apk
       - name: Build Android example
         working-directory: ${{ runner.temp }}/hash-example/android
         run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64
@@ -61,6 +75,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run native and JavaScript smoke checks
+        if: matrix.consumer == 'react-native'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -68,6 +83,17 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash example/smoke/android.sh "$RUNNER_TEMP/hash-example"
+      - name: Run Expo Go and development build smoke checks
+        if: matrix.consumer == 'expo'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            bash example/smoke/android.sh "$RUNNER_TEMP/hash-example" expo-go "$RUNNER_TEMP/expo-go.apk"
+            bash example/smoke/android.sh "$RUNNER_TEMP/hash-example" expo-dev-client
 
   ios:
     runs-on: macos-26
@@ -75,15 +101,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        integration: [cocoapods, swiftpm]
+        integration: [cocoapods, swiftpm, expo]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - name: Install packed library in the example
+        if: matrix.integration != 'expo'
         run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
+      - name: Install packed library in Expo SDK 58 and generate the iOS project
+        if: matrix.integration == 'expo'
+        run: |
+          bash example/smoke/prepare-expo.sh "$RUNNER_TEMP/hash-example"
+          cd "$RUNNER_TEMP/hash-example"
+          npx expo prebuild --platform ios --no-install
+          npm install
       - uses: ruby/setup-ruby@v1
+        if: matrix.integration != 'expo'
         with:
           ruby-version: '3.3'
           working-directory: ${{ runner.temp }}/hash-example
@@ -93,17 +128,26 @@ jobs:
         env:
           INTEGRATION: ${{ matrix.integration }}
         run: |
-          if [[ "$INTEGRATION" == 'cocoapods' ]]; then
-            (cd ios && bundle exec pod install)
-            project=(-workspace ios/example.xcworkspace)
-          else
-            bundle exec npx react-native spm add --yes --deintegrate
-            npx react-native spm update
-            project=(-project ios/example.xcodeproj)
-          fi
+          app=example
+          case "$INTEGRATION" in
+            cocoapods)
+              (cd ios && bundle exec pod install)
+              project=(-workspace ios/example.xcworkspace)
+              ;;
+            swiftpm)
+              bundle exec npx react-native spm add --yes --deintegrate
+              npx react-native spm update
+              project=(-project ios/example.xcodeproj)
+              ;;
+            expo)
+              (cd ios && pod install)
+              app=HashSmoke
+              project=(-workspace "ios/$app.xcworkspace")
+              ;;
+          esac
 
           output="$RUNNER_TEMP/ios-build"
-          xcodebuild "${project[@]}" -scheme example -configuration Release \
+          xcodebuild "${project[@]}" -scheme "$app" -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
             CODE_SIGNING_ALLOWED=NO build
           simulator=$(xcrun simctl list devices available -j | node -e '
@@ -112,4 +156,4 @@ jobs:
             if (!simulator) throw new Error("No available iPhone simulator");
             process.stdout.write(simulator.udid);
           ')
-          bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/example.app" "$simulator"
+          bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
