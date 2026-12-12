@@ -36,10 +36,19 @@ const server = createServer((request, response) => {
   });
 });
 
-server.listen(8765, '127.0.0.1', () => {
+function startDeadline() {
+  if (!server.listening) return;
   timer = setTimeout(() => {
     console.error('The app did not report a smoke result.');
     process.exitCode = 1;
     server.close();
   }, 180000);
+}
+
+server.listen(8765, '127.0.0.1', () => {
+  if (process.argv.includes('--wait-for-launch')) {
+    process.once('SIGUSR2', startDeadline);
+  } else {
+    startDeadline();
+  }
 });
