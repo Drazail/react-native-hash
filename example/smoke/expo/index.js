@@ -1,12 +1,9 @@
 import React from 'react';
 import {registerRootComponent} from 'expo';
-import Constants, {ExecutionEnvironment} from 'expo-constants';
-import {Platform} from 'react-native';
 import SmokeApp from './smoke/checks';
 
 function App() {
-  const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-  return <SmokeApp expectNativeAndroid={Platform.OS === 'android' && !inExpoGo} />;
+  return <SmokeApp expectNativeAndroid={process.env.EXPO_PUBLIC_SMOKE_NATIVE_ANDROID === '1'} />;
 }
 
 registerRootComponent(App);

@@ -10,6 +10,6 @@ cp example/smoke/checks.js example/smoke/report.cjs example/smoke/ios.sh "$desti
 (
   cd "$destination"
   npm install --save "$(dirname "$destination")/$archive"
-  npx expo install expo-constants expo-dev-client --npm
+  npx expo install expo-dev-client --npm
   npx expo install --check
 )

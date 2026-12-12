@@ -8,13 +8,18 @@ node smoke/report.cjs &
 report_pid=$!
 case "$mode" in
   react-native) npm start -- --port 8081 > metro.log 2>&1 & ;;
-  expo-go) node node_modules/expo/bin/cli start --go --localhost --port 8081 > metro.log 2>&1 & ;;
-  expo-dev-client) node node_modules/expo/bin/cli start --dev-client --localhost --port 8081 > metro.log 2>&1 & ;;
+  expo-go)
+    EXPO_PUBLIC_SMOKE_NATIVE_ANDROID=0 node node_modules/expo/bin/cli start --go --localhost --port 8081 > metro.log 2>&1 &
+    ;;
+  expo-dev-client)
+    EXPO_PUBLIC_SMOKE_NATIVE_ANDROID=1 node node_modules/expo/bin/cli start --dev-client --localhost --port 8081 > metro.log 2>&1 &
+    ;;
 esac
 metro_pid=$!
 
 cleanup() {
   kill "$report_pid" "$metro_pid" 2>/dev/null || true
+  wait "$report_pid" "$metro_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -49,5 +54,8 @@ if ! wait "$report_pid"; then
   tail -n 60 metro.log
   adb logcat -d -s ReactNativeJS ReactNative AndroidRuntime | tail -n 100
   exit 1
+fi
+if [[ "$mode" == expo-go ]]; then
+  adb shell am force-stop host.exp.exponent
 fi
 echo "$mode smoke checks passed."

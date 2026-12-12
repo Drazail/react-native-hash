@@ -7,7 +7,7 @@
 ---
 ## Compatibility
 
-This checkout targets React Native 0.89.x with React 19.3. The published 3.0.3 package declares React Native 0.70.x. For the compatibility candidate, build and install a tarball from this checkout. Native hashing is available on Android. The JavaScript hashing and HMAC APIs also work when the native module is unavailable.
+This checkout supports React Native 0.88.2+ in the 0.88 series and React Native 0.89.x with React 19.3. Expo SDK 58 uses React Native 0.88.2. The published 3.0.3 package declares React Native 0.70.x. For the compatibility candidate, build and install a tarball from this checkout.
 
 ## Run the example
 
@@ -51,7 +51,7 @@ const EventName = CONSTANTS.Events.onBatchReccieved;
 ***
 # Cross Platform API
 
-Use `JSHash` and `JSHmac` for JavaScript hashing and HMAC, including in Expo Go. Use an Android development build to call the [native methods](#android).
+Use `JSHash`, `JSHmac`, and their hooks in Expo Go on SDK 58. For the [native Android methods](#android), install the package before building your Expo development app so Expo can autolink it. The iOS Expo example uses the JavaScript APIs and CocoaPods.
 
 #### Hash Algorithm :
 
