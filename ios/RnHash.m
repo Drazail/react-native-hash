@@ -181,7 +181,7 @@ RCT_EXPORT_METHOD(hashFile:(NSString *)path algorithm:(NSString *)algo resolve:(
                 if (paths.count && ms) [NSThread sleepForTimeInterval:ms/1000.0];
                 [self sendEventWithName:@"RNHashBatch" body:batch];
             } while (index<paths.count);
-            return nil;
+            return [NSNull null];
         } @finally { for (NSURL *url in grants) [url stopAccessingSecurityScopedResource]; }
     } resolve:resolve reject:reject];
 }
