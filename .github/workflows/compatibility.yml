@@ -208,7 +208,36 @@ jobs:
             -destination "id=$simulator" ONLY_ACTIVE_ARCH=YES -derivedDataPath "$output" \
             CODE_SIGNING_ALLOWED=NO build
           bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
-          if [[ "$INTEGRATION" == expo ]]; then bash smoke/ios-go.sh "$simulator"; fi
+
+  ios-expo-go:
+    needs: javascript
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - name: Run the packed library inside stock Expo Go
+        run: |
+          simulator=$(xcrun simctl list devices available -j | node -e '
+            const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            process.stdout.write(Object.values(devices).flat().find(d=>d.name.startsWith("iPhone")).udid);')
+          xcrun simctl bootstatus "$simulator" -b > "$RUNNER_TEMP/hash-simulator-boot.log" 2>&1 &
+          archives=("$RUNNER_TEMP"/mobile-package/*.tgz)
+          RNH_ARCHIVE="${archives[0]}" bash example/smoke/prepare-expo.sh "$RUNNER_TEMP/hash-go"
+          cd "$RUNNER_TEMP/hash-go"
+          bash smoke/ios-go.sh "$simulator"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: expo-go-ios-screen
+          path: ${{ runner.temp }}/expo-go.png
+          if-no-files-found: ignore
 
   file-performance:
     needs: javascript
