@@ -78,3 +78,10 @@ buck-out/
 /Plans/
 /.AGENT
 /AGENTS.md
+
+# Repository and contributor tooling
+/.github/
+/.eslintrc
+/.gitattributes
+/CODE_OF_CONDUCT.md
+/CONTRIBUTING.md

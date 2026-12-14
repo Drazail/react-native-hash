@@ -64,7 +64,7 @@ jobs:
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
           }
-          if (paths.some(path => /^(Plans\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
+          if (paths.some(path => /^(Plans\/|\.github\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
             throw new Error('Development files were included in the npm package');
           }
           NODE

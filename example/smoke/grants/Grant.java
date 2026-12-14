@@ -22,13 +22,17 @@ public final class Grant extends Activity {
         if (launch == null) throw new IllegalStateException("Missing fixture app " + target);
         Uri root = DocumentsContract.buildTreeDocumentUri(Documents.AUTH,"root");
         Uri document = DocumentsContract.buildDocumentUri(Documents.AUTH,"abc");
+        Uri pipe = DocumentsContract.buildDocumentUri(Documents.AUTH,"pipe");
         ClipData clips = ClipData.newRawUri("fixture document", document);
         clips.addItem(new ClipData.Item(root));
-        clips.addItem(new ClipData.Item(DocumentsContract.buildDocumentUri(Documents.AUTH,"pipe")));
+        clips.addItem(new ClipData.Item(pipe));
         launch.setClipData(clips);
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
         grantUriPermission(target,root,flags);
         grantUriPermission(target,document,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // Expo Go forwards the launch to the experience. That may end the
+        // intent-scoped grants before the JS bundle has loaded.
+        grantUriPermission(target,pipe,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         launch.addFlags(flags);
         startActivity(launch);
         finish();
