@@ -236,7 +236,9 @@ jobs:
         if: failure()
         with:
           name: expo-go-ios-screen
-          path: ${{ runner.temp }}/expo-go.png
+          path: |
+            ${{ runner.temp }}/expo-go.png
+            ${{ runner.temp }}/go-ui/result.xcresult
           if-no-files-found: ignore
 
   file-performance:

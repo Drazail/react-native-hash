@@ -24,21 +24,21 @@ for ((i=0;i<90;i++)); do
   sleep 1
 done
 curl -fsS http://localhost:8081/status >/dev/null
-# Use the same deep-link approval and launch as the SDK 58 Expo CLI. Raw
-# simctl openurl can leave an unattended fresh simulator on its Open dialog.
-node - "$simulator" "$bundle_id" <<'NODE'
-const path = require('node:path');
-const expo = path.dirname(require.resolve('expo/package.json'));
-const cli = path.dirname(require.resolve('@expo/cli/package.json', {paths:[expo]}));
-const {openUrlAsync} = require(path.join(cli,'build/src/start/platforms/ios/simctl.js'));
-openUrlAsync({udid:process.argv[2]}, {url:'exp://127.0.0.1:8081',appId:process.argv[3]})
-  .catch(error=>{console.error(error); process.exitCode=1;});
-NODE
-kill -USR2 "$report" 2>/dev/null || true
-if ! wait "$report"; then
+# A UI test addresses the installed app directly, including on a fresh simulator
+# where SpringBoard would otherwise ask a person to approve the first deep link.
+test "$bundle_id" = host.exp.Exponent
+driver="$RUNNER_TEMP/go-ui"
+cp -R "$GITHUB_WORKSPACE/example/smoke/go-ui" "$driver"
+if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+(cd "$driver" && xcodegen generate)
+if ! xcodebuild test -quiet -project "$driver/GoProbe.xcodeproj" -scheme GoProbe \
+    -destination "id=$simulator" -parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES \
+    CODE_SIGNING_ALLOWED=NO -derivedDataPath "$driver/build" -resultBundlePath "$driver/result.xcresult"; then
   tail -n 80 metro-go.log
   xcrun simctl io "$simulator" screenshot "$RUNNER_TEMP/expo-go.png" || true
-  xcrun simctl spawn "$simulator" log show --last 4m --style compact \
+  xcrun simctl spawn "$simulator" log show --last 5m --style compact \
     --predicate "process == '$executable'" | tail -100 || true
   exit 1
 fi
+kill -USR2 "$report" 2>/dev/null || true
+wait "$report"
