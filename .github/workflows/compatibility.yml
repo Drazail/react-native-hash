@@ -31,7 +31,7 @@ jobs:
             fi
             tar -xzf "$fixture/$archive" -C "$fixture"
             ln -s "$PWD/node_modules" "$fixture/node_modules"
-            RNH_CONTRACT_ROOT="$fixture/package" npm test -- --runInBand --coverage=false --runTestsByPath __tests__/legacy-engine.test.js
+            RNH_CONTRACT_ROOT="$fixture/package" npm test -- --runInBand --coverage=false --transformIgnorePatterns='node_modules/(?!(react-native|@react-native/[^/]+|react-native-hash)/)' --runTestsByPath __tests__/legacy-engine.test.js
           done
       - name: Verify packed crypto imports and TypeScript declarations
         run: |
@@ -58,6 +58,8 @@ jobs:
           const paths = files.map(file => file.path);
           for (const file of ['index.js', 'index.d.ts', 'Package.swift', 'ios/module.modulemap',
             'mobile/entropy.d.ts', 'mobile/entropy.cjs', 'mobile/native-entropy.cjs', 'mobile/expo-entropy.cjs',
+            'mobile/classic.cjs', 'mobile/classic.mjs', 'mobile/native-files.cjs', 'mobile/expo-files.cjs',
+            'ios/engine/react_hash.c', 'ios/engine/LICENSE', 'android/src/main/cpp/stream_jni.c',
             'ios/RnHash.h', 'ios/RnHash.m',
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);

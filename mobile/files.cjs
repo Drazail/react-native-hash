@@ -73,7 +73,9 @@ function fileAPI(host) {
         check(signal);
         const entry=pending.pop();
         if (!entry.directory) {
-          const name=legacy ? entry.uri : entry.name;
+          // Android providers may expose opaque IDs without a filename. Match the
+          // reusable document identifier identically in Expo Go and linked apps.
+          const name=legacy || entry.uri.startsWith('content://') ? entry.uri : entry.name;
           if (!name.toLowerCase().endsWith(extensionFilter)) continue;
           if (entry.size<0 && (minFileSize!==-1 || maxFileSize!==Infinity)) throw new Error('File size unavailable: '+entry.uri);
           if (entry.size<0 || (entry.size>minFileSize && entry.size<maxFileSize)) files.push([entry.uri,root]);

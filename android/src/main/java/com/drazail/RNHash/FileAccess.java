@@ -1,6 +1,8 @@
 package com.drazail.RNHash;
 
 import android.content.ContentResolver;
+import android.content.res.AssetFileDescriptor;
+import android.os.CancellationSignal;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -21,10 +23,15 @@ final class FileAccess {
         return new File(uri.getPath());
     }
     InputStream open(String path) throws IOException {
+        return open(path,null);
+    }
+    InputStream open(String path, CancellationSignal cancellation) throws IOException {
+        if (cancellation != null) cancellation.throwIfCanceled();
         if (!content(path)) return new FileInputStream(local(path));
-        InputStream stream = resolver.openInputStream(Uri.parse(path));
-        if (stream == null) throw new FileNotFoundException(path);
-        return stream;
+        AssetFileDescriptor descriptor = resolver.openAssetFileDescriptor(Uri.parse(path),"r",cancellation);
+        if (descriptor == null) throw new FileNotFoundException(path);
+        try { return descriptor.createInputStream(); }
+        catch (IOException | RuntimeException failure) { descriptor.close(); throw failure; }
     }
     private static WritableMap item(String uri, String name, String identity, boolean dir, double size) {
         WritableMap map = Arguments.createMap();

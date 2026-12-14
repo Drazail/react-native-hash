@@ -9,6 +9,10 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./mobile/classic": {
+      "import": "./mobile/classic.mjs",
+      "default": "./mobile/classic.cjs"
+    },
     "./aead": {
       "types": "./crypto-entries/aead.d.ts",
       "require": "./crypto-entries/aead.cjs",

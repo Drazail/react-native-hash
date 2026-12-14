@@ -1,4 +1,4 @@
-import Hash from 'react-hash/src/Hash/lib';
+import Hash from 'react-native-hash/mobile/classic';
 
 const algorithms = new Map([
   ['MD5', Hash.MD5],

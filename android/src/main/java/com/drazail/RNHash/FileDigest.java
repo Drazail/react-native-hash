@@ -2,6 +2,8 @@ package com.drazail.RNHash;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.drazail.RNHash.Utils.Methods;
 
@@ -12,20 +14,35 @@ final class FileDigest {
     private static native byte[] finish(long handle);
     private static native void close(long handle);
 
+    // Use the device provider for identical fixed-output digests when available.
+    private static MessageDigest hostDigest(String algorithm, long length, byte[] key) {
+        if (key != null || length != -1) return null;
+        switch (algorithm) {
+            case "MD5": case "SHA-1": case "SHA-224": case "SHA-256":
+            case "SHA-384": case "SHA-512": case "SHA-512/224": case "SHA-512/256":
+            case "SHA3-224": case "SHA3-256": case "SHA3-384": case "SHA3-512":
+                try { return MessageDigest.getInstance(algorithm); }
+                catch (NoSuchAlgorithmException unavailable) { return null; }
+            default: return null;
+        }
+    }
+
     static String read(InputStream stream, String algorithm, long length, byte[] key, AtomicBoolean cancelled) throws IOException {
-        long handle = open(algorithm, length, key);
-        if (handle == 0) throw new IllegalArgumentException("Invalid digest profile or output length");
+        MessageDigest host = hostDigest(algorithm, length, key);
+        long handle = host == null ? open(algorithm, length, key) : 0;
+        if (host == null && handle == 0) throw new IllegalArgumentException("Invalid digest profile or output length");
         try {
             byte[] buffer = new byte[65536];
             for (;;) {
                 if (cancelled.get()) throw new IOException("Hash cancelled");
                 int count = stream.read(buffer);
                 if (count == -1) break;
-                if (!update(handle, buffer, count)) throw new IOException("Digest update failed");
+                if (host != null) host.update(buffer, 0, count);
+                else if (!update(handle, buffer, count)) throw new IOException("Digest update failed");
             }
-            byte[] result = finish(handle);
+            byte[] result = host == null ? finish(handle) : host.digest();
             if (result == null) throw new IOException("Digest finalization failed");
             return Methods.bytesToHex(result);
-        } finally { close(handle); }
+        } finally { if (handle != 0) close(handle); }
     }
 }

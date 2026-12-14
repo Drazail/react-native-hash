@@ -9,7 +9,7 @@
 
 Version 4.0.0 supports React Native 0.88.2 and later 0.88 patches, plus React Native 0.89.x, with React 19.3. Expo SDK 58 is verified with React Native 0.88.2.
 
-The JS hash and HMAC functions use the `react-hash` engine. If your Jest setup transforms `react-native-hash` from `node_modules`, include `react-hash` in the same transform allowlist.
+The JS hash and HMAC functions use the `react-hash` engine. Existing Jest transforms work for the 4.x root API. For the new crypto subpaths, include `react-hash` if your Jest setup transforms dependencies.
 
 ## Run the example
 
@@ -128,7 +128,7 @@ await hashUrl(url, 'GET', headers, 'SHA-256');
 
 File digests and tags are lowercase hex. Supported digests are MD5 and SHA-1 for legacy use, SHA-224/256/384/512, SHA-512/224 and SHA-512/256, `keccak` (Keccak-512), SHA3-224/256/384/512, RIPEMD-160, BLAKE2s, BLAKE2b, BLAKE3 and SHAKE128/256. SHAKE requires `outputLength` in bytes. BLAKE2s accepts 1–32 and BLAKE2b accepts 1–64. BLAKE3 defaults to 32. Fixed digests reject length overrides.
 
-Folder scans snapshot eligible paths to report `FilesCount`; metadata memory grows with the tree. Size bounds are exclusive. A scan returns one aggregate by default. With an explicit batch size it delivers numbered batches to that call's callback and resolves to `null`. Positional 4.x folder calls retain the global `RNHashBatch` event. Device-provider grants and performance are under validation on this branch.
+Folder scans snapshot eligible paths to report `FilesCount`; metadata memory grows with the tree. Size bounds are exclusive. On Android document trees, suffix filters match the document URI. Providers with opaque IDs may omit the filename extension. A scan returns one aggregate by default. With an explicit batch size it delivers numbered batches to that call's callback and resolves to `null`. Positional 4.x folder calls retain the global `RNHashBatch` event. Device-provider grants and performance are under validation on this branch.
 
 With Expo SDK 58 and `expo-crypto` installed, `react-native-hash/expo/crypto` exposes `digestBytes`, `encrypt` and `decrypt` with the shared engine's signatures. The Expo entry uses the host for MD5, SHA-1, SHA-256/384/512 and AES-128/256-GCM. AES packets contain a 12-byte nonce, ciphertext and a 16-byte tag.
 

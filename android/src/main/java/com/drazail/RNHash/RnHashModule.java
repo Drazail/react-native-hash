@@ -2,6 +2,10 @@ package com.drazail.RNHash;
 
 import androidx.annotation.NonNull;
 import android.util.Base64;
+import android.os.CancellationSignal;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.io.IOException;
 
 import com.drazail.RNHash.Utils.EventEmitter;
 import com.facebook.react.bridge.Arguments;
@@ -34,7 +38,20 @@ import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileNotFound;
 
 public class RnHashModule extends ReactContextBaseJavaModule {
     private final java.util.concurrent.ExecutorService fileWorkers = java.util.concurrent.Executors.newFixedThreadPool(2);
-    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean> jobs =
+    private static final class FileJob {
+        final CancellationSignal opening = new CancellationSignal();
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final AtomicReference<InputStream> active = new AtomicReference<>();
+        void cancel() {
+            cancelled.set(true);
+            opening.cancel();
+            InputStream stream = active.getAndSet(null);
+            if (stream != null) {
+                try { stream.close(); } catch (IOException ignored) { /* Worker reports cancellation. */ }
+            }
+        }
+    }
+    private final java.util.concurrent.ConcurrentHashMap<String, FileJob> jobs =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final FileAccess files;
     private static final class Entropy {
@@ -67,7 +84,7 @@ public class RnHashModule extends ReactContextBaseJavaModule {
     }
 
     @Override public void invalidate() {
-        for (java.util.concurrent.atomic.AtomicBoolean job : jobs.values()) job.set(true);
+        for (FileJob job : jobs.values()) job.cancel();
         fileWorkers.shutdown();
         super.invalidate();
     }
@@ -83,21 +100,23 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         });
     }
     @ReactMethod public void cancelFile(String id) {
-        java.util.concurrent.atomic.AtomicBoolean job=jobs.get(id);
-        if (job!=null) job.set(true);
+        FileJob job=jobs.get(id);
+        if (job!=null) job.cancel();
     }
     @ReactMethod public void hashFileProfile(String path, String root, String algorithm, double length,
                                               String encodedKey, String id, Promise promise) {
-        java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean();
-        if (jobs.putIfAbsent(id,cancelled)!=null) { promise.reject("RNH","Duplicate file operation"); return; }
+        FileJob job=new FileJob();
+        if (jobs.putIfAbsent(id,job)!=null) { promise.reject("RNH","Duplicate file operation"); return; }
         fileWorkers.execute(() -> {
             byte[] key=null;
-            try (InputStream stream=files.open(path)) {
+            try (InputStream stream=files.open(path,job.opening)) {
+                job.active.set(stream);
+                job.opening.throwIfCanceled();
                 if (!Double.isFinite(length) || length!=Math.floor(length)) throw new IllegalArgumentException("Invalid output length");
                 if (encodedKey!=null) key=Base64.decode(encodedKey,Base64.DEFAULT);
-                promise.resolve(FileDigest.read(stream,algorithm,(long)length,key,cancelled));
+                promise.resolve(FileDigest.read(stream,algorithm,(long)length,key,job.cancelled));
             } catch (Exception e) { promise.reject("RNH",e); }
-            finally { if (key!=null) Arrays.fill(key,(byte)0); jobs.remove(id); }
+            finally { job.active.set(null); if (key!=null) Arrays.fill(key,(byte)0); jobs.remove(id); }
         });
     }
 
