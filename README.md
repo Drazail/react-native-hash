@@ -9,6 +9,8 @@
 
 Version 4.0.0 supports React Native 0.88.2 and later 0.88 patches, plus React Native 0.89.x, with React 19.3. Expo SDK 58 is verified with React Native 0.88.2.
 
+The JS hash and HMAC functions use the `react-hash` engine. If your Jest setup transforms `react-native-hash` from `node_modules`, include `react-hash` in the same transform allowlist.
+
 ## Run the example
 
 From the repository root, run `npm pack`. Copy `example/` to a fresh directory outside this repository, then run the following from the copy:
@@ -52,6 +54,83 @@ const EventName = CONSTANTS.Events.onBatchReccieved;
 # Cross Platform API
 
 Use `JSHash`, `JSHmac`, and their hooks in Expo Go on SDK 58. For the [native Android methods](#android), install the package before building your Expo development app so Expo can autolink it. The iOS Expo example uses the JavaScript APIs and CocoaPods.
+
+### Opt-in crypto and hooks
+
+Import one algorithm or hook by name. Byte-oriented functions return bytes; use `encodeBytes` for hex or base64.
+
+```javascript
+import {sha256} from 'react-native-hash/sha256';
+import {encodeBytes} from 'react-native-hash/codecs';
+import {useHmacSha256} from 'react-native-hash/hooks/hmac-sha256';
+
+const message = Uint8Array.of(97, 98, 99);
+const hex = encodeBytes(await sha256(message), 'hex');
+
+function useSignMessage(key) {
+  const [computeHmac, pending, error] = useHmacSha256();
+  return {sign: bytes => computeHmac(bytes, key), pending, error};
+}
+```
+
+The [react-hash 1.0.0 API](https://www.npmjs.com/package/react-hash/v/1.0.0) lists the algorithm, codec, key format, password, encryption, signature and post-quantum imports. Use the same suffix after `react-native-hash/`. Aggregate imports include `/core`, `/aead` and `/hooks`. Individual hooks also have named paths such as `/hooks/useVerifyHmac`. Optional Wasm entry points are `/core/wasm`, `/aead/wasm` and `/hooks/wasm`. Operations that generate random bytes require a secure entropy source in the host.
+
+For the 4.x hook defaults, keep importing `useHash` and `useHmac` from the package root. The versions under `/hooks` follow the shared engine's defaults and require an explicit HMAC key to compute a tag.
+
+#### Secure randomness on mobile
+
+Call `installSecureRandom()` once in the app entry point before generating keys, salts, nonces or random bytes. It supplies `globalThis.crypto.getRandomValues` for the engine and its hooks, and preserves an existing host implementation.
+
+```javascript
+// Bare React Native or a development build with the native module linked
+import {installSecureRandom} from 'react-native-hash/native/entropy';
+import {randomBytes} from 'react-native-hash/random';
+
+installSecureRandom();
+const salt = randomBytes(16);
+```
+
+In Expo Go, install the SDK-compatible peer with `npx expo install expo-crypto` and use the Expo entry point.
+
+```javascript
+import {installSecureRandom} from 'react-native-hash/expo/entropy';
+import {generateEd25519KeyPair} from 'react-native-hash/ed25519';
+
+installSecureRandom();
+const {privateKey, publicKey} = await generateEd25519KeyPair();
+```
+
+An unavailable secure generator raises an error. Deterministic operations such as SHA-256 hashing work without setup.
+
+### Files on Android, iOS and Expo Go
+
+Import from `react-native-hash/files` in a linked app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and import the same functions from `react-native-hash/expo/files`. Supply a readable absolute path, a local file URL, or an Android document URI with a current read grant. Directory scans on Android require a readable directory or a tree grant.
+
+```js
+import {
+  hashFile, hashFilesForFolder, hashFilesForFolders, hmacFile, verifyFileHmac,
+  hashString, generateHmac, hashUrl,
+} from 'react-native-hash/files';
+
+const digest = await hashFile(file, 'SHA-256');
+const extended = await hashFile(file, 'SHAKE256', {outputLength: 48});
+const batch = await hashFilesForFolder(folder, 'BLAKE3', {extensionFilter: '.txt'});
+await hashFilesForFolders([first, second], 'SHA-256', {
+  batchSize: 50, delay: 10, signal: controller.signal,
+  onBatch: ({results, isFinalBatch}) => updateProgress(results, isFinalBatch),
+});
+const tag = await hmacFile(file, keyBytes, 'HmacSHA256');
+const valid = await verifyFileHmac(file, keyBytes, 'HmacSHA256', tag);
+await hashString('abc', 'SHA-256');
+await generateHmac('abc', 'key', 'HmacSHA256');
+await hashUrl(url, 'GET', headers, 'SHA-256');
+```
+
+File digests and tags are lowercase hex. Supported digests are MD5 and SHA-1 for legacy use, SHA-224/256/384/512, SHA-512/224 and SHA-512/256, `keccak` (Keccak-512), SHA3-224/256/384/512, RIPEMD-160, BLAKE2s, BLAKE2b, BLAKE3 and SHAKE128/256. SHAKE requires `outputLength` in bytes. BLAKE2s accepts 1–32 and BLAKE2b accepts 1–64. BLAKE3 defaults to 32. Fixed digests reject length overrides.
+
+Folder scans snapshot eligible paths to report `FilesCount`; metadata memory grows with the tree. Size bounds are exclusive. A scan returns one aggregate by default. With an explicit batch size it delivers numbered batches to that call's callback and resolves to `null`. Positional 4.x folder calls retain the global `RNHashBatch` event. Device-provider grants and performance are under validation on this branch.
+
+With Expo SDK 58 and `expo-crypto` installed, `react-native-hash/expo/crypto` exposes `digestBytes`, `encrypt` and `decrypt` with the shared engine's signatures. The Expo entry uses the host for MD5, SHA-1, SHA-256/384/512 and AES-128/256-GCM. AES packets contain a 12-byte nonce, ciphertext and a 16-byte tag.
 
 #### Hash Algorithm :
 
@@ -235,24 +314,6 @@ check out the [example](example/App.js) for more information.
 - [code of conduct](https://github.com/Drazail/react-native-hash/wiki/Code-of-Conduct)
 
 #### Hashing files and urls are only supported on android at this point
-
-### Todo
-
-- SHA-3
-- other Keccak lengths
-
-### Status
-
-|                        | iOS                | Android            | windows            |
-| ---------------------- | ------------------ | ------------------ | ------------------ |
-| hash local files       | :x:                | :heavy_check_mark: | :x:                |
-| hash network assets    | :x:                | :heavy_check_mark: | :x:                |
-| hash network responses | :x:                | :heavy_check_mark: | :x:                |
-| hash bundle assets     | :x:                | :x:                | :x:                |
-| hash strings           | :heavy_check_mark: | :heavy_check_mark: | :heavy_check_mark: |
-| HMAC                   | :heavy_check_mark:                | :heavy_check_mark: | :heavy_check_mark:     |
-
-
 
 - all PRs are welcome
 

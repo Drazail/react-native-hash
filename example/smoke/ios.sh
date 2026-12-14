@@ -7,6 +7,11 @@ simulator=$2
 xcrun simctl bootstatus "$simulator" -b
 xcrun simctl install "$simulator" "$app"
 bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+fixture="$(xcrun simctl get_app_container "$simulator" "$bundle_id" data)/Documents/rn-hash-smoke"
+mkdir -p "$fixture"/{first,second,empty}
+printf abc > "$fixture/first/one.txt"
+printf hello > "$fixture/second/two.txt"
+printf abc > "$fixture/second/three.txt"
 
 node smoke/report.cjs --wait-for-launch &
 report_pid=$!

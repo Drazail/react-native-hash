@@ -19,6 +19,9 @@ def safeExtGet(prop, fallback) {
 
 android {
     namespace = 'com.drazail.RNHash'
+    externalNativeBuild {
+        cmake { path file('src/main/cpp/CMakeLists.txt') }
+    }
     compileSdk = safeExtGet('compileSdkVersion', 37)
     buildToolsVersion = safeExtGet('buildToolsVersion', '37.0.0')
 

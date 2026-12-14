@@ -1,10 +1,9 @@
 package com.drazail.RNHash;
 
 import androidx.annotation.NonNull;
+import android.util.Base64;
 
 import com.drazail.RNHash.Utils.EventEmitter;
-import com.drazail.RNHash.Utils.FS;
-import com.drazail.RNHash.Utils.ToRunnable;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -22,6 +21,9 @@ import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.ProviderException;
+import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,8 +33,31 @@ import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileIsDirectory
 import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileNotFound;
 
 public class RnHashModule extends ReactContextBaseJavaModule {
+    private final java.util.concurrent.ExecutorService fileWorkers = java.util.concurrent.Executors.newFixedThreadPool(2);
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean> jobs =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final FileAccess files;
+    private static final class Entropy {
+        static final SecureRandom source = new SecureRandom();
+    }
+
+    @ReactMethod(isBlockingSynchronousMethod = true)
+    public String secureRandomBase64(double length) {
+        if (!(length >= 0 && length <= 65536 && length == Math.floor(length))) return null;
+        byte[] bytes = new byte[(int) length];
+        try {
+            Entropy.source.nextBytes(bytes);
+            return Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (ProviderException e) {
+            return null;
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
     public RnHashModule(ReactApplicationContext reactContext) {
         super(reactContext);
+        files = new FileAccess(reactContext.getContentResolver());
     }
 
     @NonNull
@@ -41,48 +66,81 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         return "RNHash";
     }
 
+    @Override public void invalidate() {
+        for (java.util.concurrent.atomic.AtomicBoolean job : jobs.values()) job.set(true);
+        fileWorkers.shutdown();
+        super.invalidate();
+    }
+
+    @ReactMethod public void fileInfo(String path, String root, Promise promise) {
+        fileWorkers.execute(() -> {
+            try { promise.resolve(files.stat(path)); } catch (Exception e) { promise.reject("RNH",e); }
+        });
+    }
+    @ReactMethod public void fileChildren(String path, String root, Promise promise) {
+        fileWorkers.execute(() -> {
+            try { promise.resolve(files.list(path)); } catch (Exception e) { promise.reject("RNH",e); }
+        });
+    }
+    @ReactMethod public void cancelFile(String id) {
+        java.util.concurrent.atomic.AtomicBoolean job=jobs.get(id);
+        if (job!=null) job.set(true);
+    }
+    @ReactMethod public void hashFileProfile(String path, String root, String algorithm, double length,
+                                              String encodedKey, String id, Promise promise) {
+        java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean();
+        if (jobs.putIfAbsent(id,cancelled)!=null) { promise.reject("RNH","Duplicate file operation"); return; }
+        fileWorkers.execute(() -> {
+            byte[] key=null;
+            try (InputStream stream=files.open(path)) {
+                if (!Double.isFinite(length) || length!=Math.floor(length)) throw new IllegalArgumentException("Invalid output length");
+                if (encodedKey!=null) key=Base64.decode(encodedKey,Base64.DEFAULT);
+                promise.resolve(FileDigest.read(stream,algorithm,(long)length,key,cancelled));
+            } catch (Exception e) { promise.reject("RNH",e); }
+            finally { if (key!=null) Arrays.fill(key,(byte)0); jobs.remove(id); }
+        });
+    }
+
     @ReactMethod
     public void hashFilesForFolder(String uri, String algorithm, int minFileSize, int maxFileSize,
                                    String extensionFilter, int batchSize, int delay, Promise promise) {
-        new ToRunnable(() -> {
+        fileWorkers.execute(() -> {
             try {
-                File file = new File(uri);
-                if (!file.exists()) {
+                if (!uri.startsWith("content://") && !FileAccess.local(uri).exists()) {
                     rejectFileNotFound(promise, C.errorMessages.FileNotFound.name());
                     return;
                 }
-                if (!file.isDirectory()) {
+                if (!files.stat(uri).getBoolean("directory")) {
                     // Preserve the existing result shape for callers passing a single file.
                     WritableMap results = Arguments.createMap();
-                    results.putString("results", hashLocalFile(file, algorithm));
+                    results.putString("results", hashPath(uri, algorithm));
                     promise.resolve(createBatch(1, true, 0, results));
                     return;
                 }
 
                 List<String> paths = new ArrayList<>();
-                FS.listFilesForFolder(file, minFileSize, maxFileSize, extensionFilter, paths);
+                files.collect(uri, minFileSize, maxFileSize, extensionFilter, paths);
                 hashFolderPaths(paths, algorithm, batchSize, delay, promise);
             } catch (Exception e) {
                 promise.reject(e);
             }
-        }).run();
+        });
     }
 
     @ReactMethod
     public void hashFilesForFolders(ReadableArray uris, String algorithm, int minFileSize, int maxFileSize,
                                     String extensionFilter, int batchSize, int delay, Promise promise) {
-        new ToRunnable(() -> {
+        fileWorkers.execute(() -> {
             try {
                 List<String> paths = new ArrayList<>();
                 for (int i = 0; i < uris.size(); i++) {
-                    File folder = new File(uris.getString(i));
-                    FS.listFilesForFolder(folder, minFileSize, maxFileSize, extensionFilter, paths);
+                    files.collect(uris.getString(i), minFileSize, maxFileSize, extensionFilter, paths);
                 }
                 hashFolderPaths(paths, algorithm, batchSize, delay, promise);
             } catch (Exception e) {
                 promise.reject(e);
             }
-        }).run();
+        });
     }
 
     private void hashFolderPaths(List<String> paths, String algorithm, int batchSize, int delay,
@@ -113,12 +171,12 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         promise.resolve(null);
     }
 
-    private static WritableMap hashPaths(List<String> paths, int start, int end,
+    private WritableMap hashPaths(List<String> paths, int start, int end,
                                          String algorithm) throws Exception {
         WritableMap results = Arguments.createMap();
         for (int i = start; i < end; i++) {
             String path = paths.get(i);
-            results.putString(path, hashLocalFile(new File(path), algorithm));
+            results.putString(path, hashPath(path, algorithm));
         }
         return results;
     }
@@ -132,37 +190,45 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         return batch;
     }
 
-    private static String hashLocalFile(File file, String algorithm) throws Exception {
-        try (InputStream stream = new FileInputStream(file)) {
-            return hash(stream, algorithm);
+    private static String digest(InputStream stream, String algorithm) throws Exception {
+        try { return hash(stream, algorithm); }
+        catch (java.security.NoSuchAlgorithmException missing) {
+            return FileDigest.read(stream, algorithm, -1, null, new java.util.concurrent.atomic.AtomicBoolean());
+        }
+    }
+
+    private String hashPath(String path, String algorithm) throws Exception {
+        try (InputStream stream = files.open(path)) {
+            return digest(stream, algorithm);
         }
     }
 
     @ReactMethod
     public void hashFile(String uri, String algorithm, Promise promise) {
+        fileWorkers.execute(() -> {
         try {
-            File file = new File(uri);
-            if (file.isDirectory()) {
+            if (!uri.startsWith("content://") && FileAccess.local(uri).isDirectory()) {
                 rejectFileIsDirectory(promise);
                 return;
             }
-            promise.resolve(hashLocalFile(file, algorithm));
+            try (InputStream input=files.open(uri)) { promise.resolve(digest(input,algorithm)); }
         } catch (FileNotFoundException e) {
             rejectFileNotFound(promise, uri);
         } catch (Exception e) {
             promise.reject(e);
         }
+        });
     }
 
     @ReactMethod
     public void hashUrl(String url, String method, ReadableMap headers, String algorithm, Promise promise) {
-        new ToRunnable(() -> {
+        fileWorkers.execute(() -> {
             try {
                 promise.resolve(hashResponse(url, method, headers, algorithm));
             } catch (Exception e) {
                 promise.reject(e);
             }
-        }).run();
+        });
     }
 
     private static String hashResponse(String url, String method, ReadableMap headers,
@@ -176,7 +242,7 @@ public class RnHashModule extends ReactContextBaseJavaModule {
                 connection.setRequestProperty(key, headers.getString(key));
             }
             try (InputStream stream = connection.getInputStream()) {
-                return hash(stream, algorithm);
+                return digest(stream, algorithm);
             }
         } finally {
             connection.disconnect();
@@ -187,7 +253,7 @@ public class RnHashModule extends ReactContextBaseJavaModule {
     public void hashString(String string, String algorithm, Promise promise) {
         try {
             InputStream stream = new ByteArrayInputStream(string.getBytes());
-            promise.resolve(hash(stream, algorithm));
+            promise.resolve(digest(stream, algorithm));
         } catch (Exception e) {
             promise.reject(e);
         }

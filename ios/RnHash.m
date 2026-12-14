@@ -1,9 +1,232 @@
 #import "RnHash.h"
+#import <Security/SecRandom.h>
+#import <math.h>
+#import "engine/react_hash.h"
 
+static NSError *failure(NSString *text) {
+    return [NSError errorWithDomain:@"RNHash" code:1 userInfo:@{NSLocalizedDescriptionKey:text}];
+}
+static NSURL *localURL(NSString *path) {
+    if ([path hasPrefix:@"/"]) return [NSURL fileURLWithPath:path];
+    NSURL *url = [NSURL URLWithString:path];
+    return url.isFileURL && (!url.host.length || [url.host isEqual:@"localhost"]) ? url : nil;
+}
+static NSDictionary *metadata(NSURL *url, NSString *uri, NSError **error) {
+    NSDictionary *values = [url resourceValuesForKeys:@[NSURLIsDirectoryKey,NSURLFileSizeKey,NSURLIsSymbolicLinkKey,NSURLNameKey] error:error];
+    if (!values) return nil;
+    return @{@"uri":uri, @"name":values[NSURLNameKey], @"directory":values[NSURLIsDirectoryKey],
+             @"identity":url.URLByResolvingSymlinksInPath.path, @"size":values[NSURLFileSizeKey] ?: @0,
+             @"link":values[NSURLIsSymbolicLinkKey]};
+}
+static NSArray *children(NSString *path, NSError **error) {
+    NSURL *url=localURL(path);
+    if (!url) { *error=failure(@"Expected a local path or file URL"); return nil; }
+    NSArray *entries=[[NSFileManager defaultManager] contentsOfDirectoryAtURL:url includingPropertiesForKeys:nil options:0 error:error];
+    if (!entries) return nil;
+    NSMutableArray *items=[NSMutableArray arrayWithCapacity:entries.count];
+    for (NSURL *entry in entries) {
+        NSDictionary *item=metadata(entry,[path hasPrefix:@"/"] ? entry.path : entry.absoluteString,error);
+        if (!item) return nil;
+        if (![item[@"link"] boolValue]) [items addObject:item];
+    }
+    return items;
+}
+static NSString *readHash(NSInputStream *input, NSString *profile, int64_t length, NSData *key,
+                          NSOperation *job, NSError **error) {
+    uint8_t empty=0;
+    rh_stream *hash=rh_open(profile.UTF8String,length,key ? (key.length ? key.bytes : &empty) : NULL,key.length);
+    if (!hash || rh_length(hash)>INT32_MAX/2) {
+        rh_close(hash); *error=failure(@"Invalid profile or output length"); return nil;
+    }
+    @try {
+        [input open];
+        uint8_t buf[32768];
+        for (;;) {
+            if (job.cancelled) { *error=failure(@"Hash cancelled"); return nil; }
+            NSInteger n=[input read:buf maxLength:sizeof(buf)];
+            if (n<0) { *error=input.streamError ?: failure(@"Read failed"); return nil; }
+            if (!n) break;
+            if (!rh_update(hash,buf,(size_t)n)) { *error=failure(@"Digest update failed"); return nil; }
+        }
+        NSMutableData *digest=[NSMutableData dataWithLength:rh_length(hash)];
+        if (!rh_finish(hash,digest.mutableBytes,digest.length)) { *error=failure(@"Digest failed"); return nil; }
+        static const char hex[]="0123456789abcdef";
+        NSMutableData *text=[NSMutableData dataWithLength:digest.length*2];
+        char *dst=text.mutableBytes;
+        const uint8_t *bytes=digest.bytes;
+        for (NSUInteger i=0;i<digest.length;i++) { dst[2*i]=hex[bytes[i]>>4]; dst[2*i+1]=hex[bytes[i]&15]; }
+        return [[NSString alloc] initWithData:text encoding:NSASCIIStringEncoding];
+    } @finally { [input close]; rh_close(hash); }
+}
+static NSString *readFile(NSString *path, NSString *algorithm, int64_t length, NSData *key, NSOperation *job, NSError **error) {
+    NSURL *url=localURL(path);
+    NSNumber *directory=nil;
+    if (url && ![url getResourceValue:&directory forKey:NSURLIsDirectoryKey error:error]) return nil;
+    if (directory.boolValue) { *error=failure(@"RNH: illegal operation on a directory, read"); return nil; }
+    NSInputStream *input=url ? [NSInputStream inputStreamWithURL:url] : nil;
+    if (!input) { *error=failure(@"Expected a readable local file"); return nil; }
+    return readHash(input,algorithm,length,key,job,error);
+}
+typedef id (^FileWork)(NSError **);
 
-@implementation RnHash
+@implementation RnHash {
+    NSOperationQueue *_workers;
+    NSMutableDictionary<NSString *,NSOperation *> *_jobs;
+}
 
-RCT_EXPORT_MODULE()
+RCT_EXPORT_MODULE(RNHash)
++ (BOOL)requiresMainQueueSetup { return NO; }
+- (NSDictionary *)constantsToExport {
+    return @{@"documentsDirectory":NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject};
+}
+- (instancetype)init {
+    if ((self=[super initWithDisabledObservation])) {
+        _workers=[NSOperationQueue new];
+        _workers.maxConcurrentOperationCount=2;
+        _jobs=[NSMutableDictionary new];
+    }
+    return self;
+}
+- (NSArray *)supportedEvents { return @[@"RNHashBatch"]; }
+- (void)run:(NSString *)scope work:(FileWork)work resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [_workers addOperationWithBlock:^{
+        NSURL *url=scope ? localURL(scope) : nil;
+        BOOL grant=[url startAccessingSecurityScopedResource];
+        @try {
+            NSError *error=nil;
+            id value=work(&error);
+            if (error) reject(@"RNH",error.localizedDescription,error); else resolve(value);
+        } @finally { if (grant) [url stopAccessingSecurityScopedResource]; }
+    }];
+}
+RCT_EXPORT_METHOD(fileInfo:(NSString *)path root:(NSString *)root resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:root work:^id(NSError **e){
+        NSURL *url=localURL(path);
+        if (!url) { *e=failure(@"Expected a local path or file URL"); return nil; }
+        return metadata(url,path,e);
+    } resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(fileChildren:(NSString *)path root:(NSString *)root resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:root work:^id(NSError **e){return children(path,e);} resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(cancelFile:(NSString *)identifier) {
+    @synchronized (_jobs) { [_jobs[identifier] cancel]; }
+}
+RCT_EXPORT_METHOD(hashFileProfile:(NSString *)path root:(NSString *)root algorithm:(NSString *)algo length:(double)length
+                  key:(NSString *)encoded identifier:(NSString *)identifier resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    NSOperation *token=[NSOperation new];
+    @synchronized (_jobs) {
+        if (_jobs[identifier]) { reject(@"RNH",@"Duplicate file operation",nil); return; }
+        _jobs[identifier]=token;
+    }
+    [self run:root work:^id(NSError **e){
+        @try {
+            NSData *key=encoded ? [[NSData alloc] initWithBase64EncodedString:encoded options:0] : nil;
+            if ((encoded && !key) || !(length>=-1 && length<=UINT32_MAX && length==floor(length))) {
+                *e=failure(@"Invalid file options"); return nil;
+            }
+            return readFile(path,algo,(int64_t)length,key,token,e);
+        } @finally { @synchronized (self->_jobs) { [self->_jobs removeObjectForKey:identifier]; } }
+    } resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashFile:(NSString *)path algorithm:(NSString *)algo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:path work:^id(NSError **e){return readFile(path,algo,-1,nil,nil,e);} resolve:resolve reject:reject];
+}
+// Keep root URLs open throughout enumeration and hashing for picker grants.
+- (void)scan:(NSArray<NSString *> *)roots single:(BOOL)single algorithm:(NSString *)algo
+         min:(double)min max:(double)max suffix:(NSString *)suffix batch:(NSInteger)size delay:(NSInteger)ms
+     resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [self run:nil work:^id(NSError **error) {
+        NSMutableArray *grants=[NSMutableArray new], *paths=[NSMutableArray new];
+        @try {
+            for (NSString *root in roots) {
+                NSURL *url=localURL(root);
+                if (!url) { *error=failure(@"Expected a file URL or path"); return nil; }
+                if ([url startAccessingSecurityScopedResource]) [grants addObject:url];
+                NSDictionary *first=metadata(url,root,error);
+                if (!first) return nil;
+                if (![first[@"directory"] boolValue]) {
+                    if (!single) { *error=failure(@"Expected a directory"); return nil; }
+                    NSString *digest=readFile(root,algo,-1,nil,nil,error);
+                    return digest ? @{@"FilesCount":@1,@"isFinalBatch":@YES,@"batchNumber":@0,@"results":@{@"results":digest}} : nil;
+                }
+                NSMutableArray *stack=[NSMutableArray arrayWithObject:first];
+                while (stack.count) {
+                    NSDictionary *entry=stack.lastObject;
+                    [stack removeLastObject];
+                    if ([entry[@"directory"] boolValue]) {
+                        NSArray *items=children(entry[@"uri"],error);
+                        if (!items) return nil;
+                        for (NSDictionary *child in items.reverseObjectEnumerator) [stack addObject:child];
+                    } else {
+                        double bytes=[entry[@"size"] doubleValue];
+                        if (bytes>min && bytes<max && [[entry[@"name"] lowercaseString] hasSuffix:suffix]) [paths addObject:entry[@"uri"]];
+                    }
+                }
+            }
+            if (size!=-1 && ms<0) { *error=failure(@"Negative batch delay"); return nil; }
+            NSUInteger index=0,number=0;
+            do {
+                NSMutableDictionary *results=[NSMutableDictionary new];
+                NSUInteger count=size==-1 ? paths.count-index : MIN(paths.count-index,(NSUInteger)MAX(size,1));
+                for (NSUInteger i=0;i<count;i++) {
+                    NSString *path=paths[index++];
+                    NSString *digest=readFile(path,algo,-1,nil,nil,error);
+                    if (!digest) return nil;
+                    results[path]=digest;
+                }
+                NSDictionary *batch=@{@"FilesCount":@(paths.count),@"isFinalBatch":@(index==paths.count),
+                                      @"batchNumber":@(number++),@"results":results};
+                if (size==-1) return batch;
+                if (paths.count && ms) [NSThread sleepForTimeInterval:ms/1000.0];
+                [self sendEventWithName:@"RNHashBatch" body:batch];
+            } while (index<paths.count);
+            return nil;
+        } @finally { for (NSURL *url in grants) [url stopAccessingSecurityScopedResource]; }
+    } resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashFilesForFolder:(NSString *)root algorithm:(NSString *)algo min:(double)min max:(double)max
+                  suffix:(NSString *)suffix batch:(NSInteger)size delay:(NSInteger)ms resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self scan:@[root] single:YES algorithm:algo min:min max:max suffix:suffix batch:size delay:ms resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashFilesForFolders:(NSArray<NSString *> *)roots algorithm:(NSString *)algo min:(double)min max:(double)max
+                  suffix:(NSString *)suffix batch:(NSInteger)size delay:(NSInteger)ms resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self scan:roots single:NO algorithm:algo min:min max:max suffix:suffix batch:size delay:ms resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashString:(NSString *)message algorithm:(NSString *)algo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:nil work:^id(NSError **e){return readHash([NSInputStream inputStreamWithData:[message dataUsingEncoding:NSUTF8StringEncoding]],algo,-1,nil,nil,e);} resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(generateHmac:(NSString *)message key:(NSString *)key algorithm:(NSString *)algo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:nil work:^id(NSError **e){return readHash([NSInputStream inputStreamWithData:[message dataUsingEncoding:NSUTF8StringEncoding]],algo,-1,[key dataUsingEncoding:NSUTF8StringEncoding],nil,e);} resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashUrl:(NSString *)path method:(NSString *)method headers:(NSDictionary *)headers algorithm:(NSString *)algo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    NSURL *url=[NSURL URLWithString:path];
+    if (![@[@"http",@"https"] containsObject:url.scheme.lowercaseString ?: @""]) { reject(@"RNH",@"Expected HTTP URL",nil); return; }
+    NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod=method;
+    request.allHTTPHeaderFields=headers;
+    NSURLSession *session=[NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration delegate:nil delegateQueue:_workers];
+    [[session downloadTaskWithRequest:request completionHandler:^(NSURL *file, NSURLResponse *response, NSError *networkError){
+        NSError *error=networkError;
+        NSInteger status=[(NSHTTPURLResponse *)response statusCode];
+        if (!error && (!file || status<200 || status>=400)) error=failure(@"HTTP request failed");
+        NSString *value=error ? nil : readFile(file.path,algo,-1,nil,nil,&error);
+        if (error) reject(@"RNH",error.localizedDescription,error); else resolve(value);
+    }] resume];
+    [session finishTasksAndInvalidate];
+}
+
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(secureRandomBase64:(double)length)
+{
+    if (!(length >= 0 && length <= 65536 && length == floor(length))) return nil;
+    if (length == 0) return @"";
+    NSMutableData *bytes = [NSMutableData dataWithLength:(NSUInteger)length];
+    if (bytes == nil) return nil;
+    OSStatus status = SecRandomCopyBytes(kSecRandomDefault, bytes.length, bytes.mutableBytes);
+    NSString *encoded = status == errSecSuccess ? [bytes base64EncodedStringWithOptions:0] : nil;
+    [bytes resetBytesInRange:NSMakeRange(0, bytes.length)];
+    return encoded;
+}
 
 RCT_EXPORT_METHOD(sampleMethod:(NSString *)stringArgument numberParameter:(nonnull NSNumber *)numberArgument callback:(RCTResponseSenderBlock)callback)
 {
@@ -11,4 +234,15 @@ RCT_EXPORT_METHOD(sampleMethod:(NSString *)stringArgument numberParameter:(nonnu
     callback(@[[NSString stringWithFormat: @"numberArgument: %@ stringArgument: %@", numberArgument, stringArgument]]);
 }
 
+@end
+
+// Earlier iOS releases registered the sample method under this spelling.
+@interface RNHashLegacy : NSObject <RCTBridgeModule>
+@end
+@implementation RNHashLegacy
+RCT_EXPORT_MODULE(RnHash)
++ (BOOL)requiresMainQueueSetup { return NO; }
+RCT_EXPORT_METHOD(sampleMethod:(NSString *)stringArgument numberParameter:(nonnull NSNumber *)numberArgument callback:(RCTResponseSenderBlock)callback) {
+    callback(@[[NSString stringWithFormat:@"numberArgument: %@ stringArgument: %@",numberArgument,stringArgument]]);
+}
 @end

@@ -18,6 +18,38 @@ jobs:
           node-version: '24'
       - run: npm install
       - run: npm test -- --runInBand --coverage=false
+      - run: node scripts/stage-native-engine.cjs
+      - name: Replay the JS contract against the published baseline and packed candidate
+        run: |
+          for version in baseline candidate; do
+            fixture="$RUNNER_TEMP/contract-$version"
+            mkdir -p "$fixture"
+            if [ "$version" = baseline ]; then
+              archive=$(npm pack react-native-hash@4.0.0 --silent --pack-destination "$fixture")
+            else
+              archive=$(npm pack --silent --pack-destination "$fixture")
+            fi
+            tar -xzf "$fixture/$archive" -C "$fixture"
+            ln -s "$PWD/node_modules" "$fixture/node_modules"
+            RNH_CONTRACT_ROOT="$fixture/package" npm test -- --runInBand --coverage=false --runTestsByPath __tests__/legacy-engine.test.js
+          done
+      - name: Verify packed crypto imports and TypeScript declarations
+        run: |
+          archive=("$RUNNER_TEMP"/contract-candidate/*.tgz)
+          consumer="$RUNNER_TEMP/crypto-consumer"
+          mkdir "$consumer"
+          cp __tests__/packed/crypto-{entries.mjs,types.ts} "$consumer"
+          cd "$consumer"
+          echo '{"name":"crypto-consumer","private":true}' > package.json
+          npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund "${archive[0]}" react@19.3.0 typescript@5.9.3
+          node crypto-entries.mjs
+          npx --no-install tsc --strict --noEmit --noUncheckedSideEffectImports --target ES2022 --module Node16 *-types.ts
+          npx --no-install tsc --strict --noEmit --noUncheckedSideEffectImports --target ES2022 --module ESNext --moduleResolution Bundler *-types.ts
+      - name: Share the verified candidate with mobile runners
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/contract-candidate/*.tgz
       - name: Check npm package contents
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/package.json"
@@ -25,6 +57,7 @@ jobs:
           const [{files}] = require(process.argv[2]);
           const paths = files.map(file => file.path);
           for (const file of ['index.js', 'index.d.ts', 'Package.swift', 'ios/module.modulemap',
+            'mobile/entropy.d.ts', 'mobile/entropy.cjs', 'mobile/native-entropy.cjs', 'mobile/expo-entropy.cjs',
             'ios/RnHash.h', 'ios/RnHash.m',
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
@@ -35,6 +68,7 @@ jobs:
           NODE
 
   android:
+    needs: javascript
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -43,6 +77,11 @@ jobs:
         consumer: [react-native, expo]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - run: printf 'RNH_ARCHIVE=%s\n' "$RUNNER_TEMP"/mobile-package/*.tgz >> "$GITHUB_ENV"
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -53,7 +92,7 @@ jobs:
       - name: Install Android toolchain
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358 cmake;3.22.1'
       - name: Install packed library in the example
         if: matrix.consumer == 'react-native'
         run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
@@ -96,6 +135,7 @@ jobs:
             bash example/smoke/android.sh "$RUNNER_TEMP/hash-example" expo-dev-client
 
   ios:
+    needs: javascript
     runs-on: macos-26
     timeout-minutes: 50
     strategy:
@@ -104,6 +144,11 @@ jobs:
         integration: [cocoapods, swiftpm, expo]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - run: printf 'RNH_ARCHIVE=%s\n' "$RUNNER_TEMP"/mobile-package/*.tgz >> "$GITHUB_ENV"
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -157,3 +202,4 @@ jobs:
             process.stdout.write(simulator.udid);
           ')
           bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
+          if [[ "$INTEGRATION" == expo ]]; then bash smoke/ios-go.sh "$simulator"; fi

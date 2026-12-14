@@ -18,8 +18,10 @@ let package = Package(
                 .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
             ],
             path: "ios",
-            sources: ["RnHash.m"],
-            publicHeadersPath: "."
+            exclude: ["engine/LICENSE", "engine/checksums.json", "engine/SOURCE"],
+            sources: ["RnHash.m", "engine/react_hash.c"],
+            publicHeadersPath: ".",
+            linkerSettings: [.linkedFramework("Security")]
         ),
     ]
 )

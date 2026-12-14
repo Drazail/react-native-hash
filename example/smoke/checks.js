@@ -1,6 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import {DeviceEventEmitter, Platform, Text} from 'react-native';
 import RNHash, {CONSTANTS, JSHash, JSHmac} from 'react-native-hash';
+import {sha256} from 'react-native-hash/sha256';
+import {randomBytes} from 'react-native-hash/random';
+import {generateEd25519KeyPair, ed25519Sign, ed25519Verify} from 'react-native-hash/ed25519';
+import {encodeBytes} from 'react-native-hash/codecs';
+import {useHmacSha256} from 'react-native-hash/hooks/hmac-sha256';
 
 const algorithm = CONSTANTS.HashAlgorithms.sha256;
 const hmacAlgorithm = CONSTANTS.HmacAlgorithms.HmacSHA256;
@@ -8,7 +13,7 @@ const eventName = CONSTANTS.Events.onBatchReccieved;
 const fixtureServer = 'http://localhost:8765';
 const abc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 const hello = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
-const root = '/data/user/0/com.example/files/rn-hash-smoke';
+const root = Platform.OS === 'ios' ? RNHash?.documentsDirectory + '/rn-hash-smoke' : '/data/user/0/com.example/files/rn-hash-smoke';
 const first = root + '/first';
 const second = root + '/second';
 const empty = root + '/empty';
@@ -140,15 +145,27 @@ async function checkNativePaths() {
   await checkRejected(folders([first, missing]), 'Missing root in multi-folder hashing');
 }
 
-async function exercisePackage(expectNativeAndroid) {
+async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture) {
+  installEntropy();
+  const random = randomBytes(65537);
+  check(random.length === 65537 && random.some(Boolean), 'Secure random byte generation failed');
+  const bytes = Uint8Array.of(97, 98, 99);
+  const {publicKey, privateKey} = await generateEd25519KeyPair();
+  const signature = await ed25519Sign(privateKey, bytes);
+  check(await ed25519Verify(publicKey, bytes, signature), 'Generated Ed25519 key failed verification');
+  check(encodeBytes(await sha256(bytes), 'hex') === abc, 'Opt-in SHA-256 digest differs');
+  const tag = await computeHmac(bytes, Uint8Array.of(107, 101, 121));
+  check(encodeBytes(tag, 'hex') === '9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab',
+    'Opt-in HMAC-SHA256 hook differs');
   check(await JSHash('abc', algorithm) === abc, 'Public JS digest differs');
   check(await JSHmac('The quick brown fox jumps over the lazy dog', 'key',
     hmacAlgorithm)
     === 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8',
   'Public JS HMAC differs');
 
-  if (expectNativeAndroid) {
-    check(typeof RNHash?.hashFile === 'function', 'Android native module was not autolinked');
+  await fileFixture(root);
+  if (expectNativeAndroid || (Platform.OS === 'ios' && RNHash)) {
+    check(typeof RNHash?.hashFile === 'function', 'Native module was not autolinked');
     await checkNativeStrings();
     await checkNativePaths();
     await checkNativeUrl();
@@ -157,14 +174,15 @@ async function exercisePackage(expectNativeAndroid) {
   }
 }
 
-export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android'}) {
+export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android', installEntropy, fileFixture}) {
+  const [computeHmac] = useHmacSha256();
   const [status, setStatus] = useState('Running package smoke checks');
   useEffect(() => {
     let timer;
     const deadline = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('Package call did not complete')), 20000);
+      timer = setTimeout(() => reject(new Error('Package call did not complete')), 60000);
     });
-    Promise.race([exercisePackage(expectNativeAndroid), deadline]).then(
+    Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture), deadline]).then(
       () => ({ok: true}),
       error => ({ok: false, error: String(error)}),
     ).then(async result => {
@@ -181,6 +199,6 @@ export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android
       }
     });
     return () => clearTimeout(timer);
-  }, [expectNativeAndroid]);
+  }, [expectNativeAndroid, computeHmac, installEntropy, fileFixture]);
   return <Text>{status}</Text>;
 }

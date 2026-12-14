@@ -1,0 +1,79 @@
+const {File,Directory,FileMode,Paths}=require('expo-file-system');
+const {digestStream,hmacBytes}=require('react-hash/core');
+const {encodeBytes,decodeBytes}=require('react-hash/codecs');
+const {hmacStream}=require('./stream-mac.cjs');
+const {fileAPI,check,validate}=require('./files.cjs');
+function fileUri(path) {
+  return path.startsWith('/') ? 'file://'+path.split('/').map(encodeURIComponent).join('/') : path;
+}
+function describe(item,uri) {
+  if (!item.exists) throw Object.assign(new Error('File or directory is inaccessible: '+uri),{code:'RNH'});
+  const directory=item instanceof Directory;
+  return {uri,name:item.name,identity:item.uri,directory,size:directory ? 0 : item.size};
+}
+async function* readFile(path,signal) {
+  check(signal);
+  const handle=new File(fileUri(path)).open(FileMode.ReadOnly);
+  try {
+    for (;;) {
+      check(signal);
+      const chunk=await handle.readBytes(65536);
+      check(signal);
+      if (!chunk.length) return;
+      yield chunk;
+    }
+  } finally { handle.close(); }
+}
+const api=fileAPI({
+  stat(path) {
+    const uri=fileUri(path);
+    const item=Paths.info(uri).isDirectory ? new Directory(uri) : new File(uri);
+    return describe(item,path);
+  },
+  list(path) {
+    return new Directory(fileUri(path)).list().map(item=>describe(item,
+      path.startsWith('/') ? path.replace(/\/$/,'')+'/'+item.name : item.uri));
+  },
+  async hash(path,root,algorithm,options,key) {
+    const chunks=readFile(path,options.signal);
+    // Await an in-flight bounded read so the file handle closes before rejection.
+    const digestOptions={outputLength:options.outputLength};
+    const digest=key ? await hmacStream(chunks,key,algorithm,digestOptions) : await digestStream(chunks,algorithm,digestOptions);
+    check(options.signal);
+    return encodeBytes(digest,'hex');
+  }
+});
+exports.hashFile=api.hashFile;
+exports.hashFilesForFolder=api.hashFilesForFolder;
+exports.hashFilesForFolders=api.hashFilesForFolders;
+exports.hmacFile=api.hmacFile;
+exports.verifyFileHmac=api.verifyFileHmac;
+exports.hashString=async (text,algorithm)=>{
+  validate(algorithm);
+  return encodeBytes(await digestStream([decodeBytes(text,'utf8')],algorithm),'hex');
+};
+exports.generateHmac=async (text,key,algorithm)=>
+  encodeBytes(await hmacBytes(decodeBytes(text,'utf8'),decodeBytes(key,'utf8'),algorithm),'hex');
+exports.hashUrl=async (url,method,headers,algorithm)=>{
+  validate(algorithm);
+  if (!/^https?:\/\//i.test(url)) throw new TypeError('Expected HTTP URL');
+  const {fetch}=require('expo/fetch');
+  const response=await fetch(url,{method,headers});
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error('HTTP status '+response.status);
+  }
+  async function* chunks() {
+    if (!response.body) return;
+    const reader=response.body.getReader();
+    let done=false;
+    try {
+      for (;;) {
+        const item=await reader.read();
+        if (item.done) { done=true; return; }
+        yield item.value;
+      }
+    } finally { try { if (!done) await reader.cancel(); } finally { reader.releaseLock(); } }
+  }
+  return encodeBytes(await digestStream(chunks(),algorithm),'hex');
+};
