@@ -4,7 +4,7 @@ import {name} from './app.json';
 import {hashFile} from './benchmark-backend';
 
 async function measure() {
-  const path='/sdcard/Android/data/com.example/files/rnh-benchmark.bin';
+  const path='/data/user/0/com.example/files/rnh-benchmark.bin';
   const warm=await hashFile(path,'SHA-256');
   const times=[];
   let previous=performance.now(), worstGap=0;

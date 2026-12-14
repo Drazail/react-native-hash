@@ -175,7 +175,7 @@ RCT_EXPORT_METHOD(hashFile:(NSString *)path algorithm:(NSString *)algo resolve:(
                     if (!digest) return nil;
                     results[path]=digest;
                 }
-                NSDictionary *batch=@{@"FilesCount":@(paths.count),@"isFinalBatch":@(index==paths.count),
+                NSDictionary *batch=@{@"FilesCount":@(paths.count),@"isFinalBatch":(index==paths.count ? @YES : @NO),
                                       @"batchNumber":@(number++),@"results":results};
                 if (size==-1) return batch;
                 if (paths.count && ms) [NSThread sleepForTimeInterval:ms/1000.0];

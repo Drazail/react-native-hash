@@ -34,31 +34,23 @@ curl -fsS http://localhost:8081/status >/dev/null
 adb reverse tcp:8081 tcp:8081
 adb reverse tcp:8765 tcp:8765
 adb install -r "$RUNNER_TEMP/document-provider/grants.apk"
-grant_docs() {
-  adb shell am broadcast -n org.rnh.fixture/.Grant --es target "$1" | grep -q 'result=1'
-}
 if [[ "$mode" == expo-go ]]; then
   adb install -r "$3"
-  grant_docs host.exp.exponent
-  adb shell am start -W -a android.intent.action.VIEW -d 'exp://127.0.0.1:8081' host.exp.exponent
 else
   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-  grant_docs com.example
   adb shell run-as com.example mkdir -p files/rn-hash-smoke/first files/rn-hash-smoke/second files/rn-hash-smoke/empty files/rn-hash-smoke/details
   python3 -c 'import sys; sys.stdout.buffer.write(b"a"*131075)' | adb shell -T run-as com.example tee files/rn-hash-smoke/details/sample-?.txt >/dev/null
   adb shell run-as com.example touch files/rn-hash-smoke/details/zero.dat
   printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/first/one.txt >/dev/null
   printf hello | adb shell -T run-as com.example tee files/rn-hash-smoke/second/two.txt >/dev/null
   printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/second/three.txt >/dev/null
-  if [[ "$mode" == expo-dev-client ]]; then
-    adb shell am start -W -a android.intent.action.VIEW \
-      -d 'hash-smoke://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.example
-  else
-    adb shell am start -W -n com.example/.MainActivity
-  fi
+
 fi
 
+adb shell am start -W -n org.rnh.fixture/.Grant --es mode "$mode"
+
 if ! wait "$report_pid"; then
+  adb shell dumpsys activity permissions | grep org.rnh.fixture || true
   tail -n 60 metro.log
   adb logcat -d -s ReactNativeJS ReactNative AndroidRuntime | tail -n 100
   exit 1

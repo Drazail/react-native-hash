@@ -14,6 +14,9 @@ for version in baseline candidate; do
   else
     echo "export {hashFile} from 'react-native-hash/files';" > "$app/benchmark-backend.js"
   fi
+  # Seed from the app UID before RN starts. Scoped storage also applies to release apps.
+  sed -i '/super.onCreate()/a\    java.io.File(filesDir, "rnh-benchmark.bin").outputStream().use { out -> val block = ByteArray(1048576); repeat(64) { out.write(block) } }' \
+    "$app/android/app/src/main/java/com/example/MainApplication.kt"
   # Allow the local measurement collector on the emulator loopback in this fixture.
   sed -i 's/android:usesCleartextTraffic="[^"]*"/android:usesCleartextTraffic="true"/' "$app/android/app/src/main/AndroidManifest.xml"
   (cd "$app/android" && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64)

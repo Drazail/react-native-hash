@@ -5,8 +5,6 @@ mkdir -p "$work/results"
 adb reverse tcp:8765 tcp:8765
 for version in baseline candidate; do
   adb install -r "$work/$version/android/app/build/outputs/apk/release/app-release.apk"
-  adb shell mkdir -p /sdcard/Android/data/com.example/files
-  adb shell dd if=/dev/zero of=/sdcard/Android/data/com.example/files/rnh-benchmark.bin bs=1048576 count=64
   RNH_METRICS="$work/results/$version.json" node example/smoke/report.cjs &
   reporter=$!
   trap 'kill "$reporter" 2>/dev/null || true' EXIT
