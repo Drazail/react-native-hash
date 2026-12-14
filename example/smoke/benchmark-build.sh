@@ -19,5 +19,12 @@ for version in baseline candidate; do
     "$app/android/app/src/main/java/com/example/MainApplication.kt"
   # Allow the local measurement collector on the emulator loopback in this fixture.
   sed -i 's/android:usesCleartextTraffic="[^"]*"/android:usesCleartextTraffic="true"/' "$app/android/app/src/main/AndroidManifest.xml"
-  (cd "$app/android" && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64)
+  (
+    cd "$app/android"
+    for attempt in 1 2 3; do
+      if ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 2>&1 | tee "$work/$version-build.log"; then break; fi
+      if [[ $attempt == 3 ]] || ! grep -Eiq 'could not resolve|could not (GET|HEAD)|timed out|temporarily unavailable' "$work/$version-build.log"; then exit 1; fi
+      sleep 15
+    done
+  )
 done

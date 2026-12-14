@@ -11,10 +11,29 @@ function describe(item,uri) {
   const directory=item instanceof Directory;
   return {uri,name:item.name,identity:item.uri,directory,size:directory ? 0 : item.size};
 }
+let nextCopy=0;
+function privateCacheDirectory() {
+  for (;;) {
+    const dir=new Directory(Paths.cache,'rnh-stream-'+Date.now()+'-'+(++nextCopy));
+    try { dir.create(); return dir; }
+    catch (error) { if (!dir.exists) throw error; }
+  }
+}
 async function* readFile(path,signal) {
   check(signal);
-  const handle=new File(fileUri(path)).open(FileMode.ReadOnly);
+  let temporary,handle;
   try {
+    let source=new File(fileUri(path));
+    if (path.startsWith('content://')) {
+      // SDK 58 FileHandle queries size and position. Picker providers can return
+      // a pipe. Expo's native copy streams it to EOF without seeking.
+      temporary=privateCacheDirectory();
+      const local=new File(temporary,'document');
+      await source.copy(local);
+      check(signal);
+      source=local;
+    }
+    handle=source.open(FileMode.ReadOnly);
     for (;;) {
       check(signal);
       const chunk=await handle.readBytes(65536);
@@ -22,7 +41,10 @@ async function* readFile(path,signal) {
       if (!chunk.length) return;
       yield chunk;
     }
-  } finally { handle.close(); }
+  } finally {
+    try { handle?.close(); }
+    finally { if (temporary) temporary.delete(); }
+  }
 }
 const api=fileAPI({
   stat(path) {

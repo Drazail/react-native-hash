@@ -40,7 +40,7 @@ public final class Documents extends DocumentsProvider {
         return rows;
     }
     @Override public Cursor queryDocument(String id,String[] projection) throws FileNotFoundException {
-        if (!id.equals("root") && !id.equals("abc") && !id.equals("denied")) throw new FileNotFoundException(id);
+        if (!id.equals("root") && !id.equals("abc") && !id.equals("denied") && !id.equals("pipe")) throw new FileNotFoundException(id);
         MatrixCursor rows=new MatrixCursor(projection==null?DOC:projection); row(rows,id); return rows;
     }
     @Override public Cursor queryChildDocuments(String parent,String[] projection,String sort) throws FileNotFoundException {
@@ -48,7 +48,16 @@ public final class Documents extends DocumentsProvider {
         MatrixCursor rows=new MatrixCursor(projection==null?DOC:projection); row(rows,"abc"); return rows;
     }
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal) throws FileNotFoundException {
-        if (!"r".equals(mode) || !(id.equals("abc") || id.equals("denied"))) throw new FileNotFoundException(id);
+        if (!"r".equals(mode) || !(id.equals("abc") || id.equals("denied") || id.equals("pipe"))) throw new FileNotFoundException(id);
+        if (id.equals("pipe")) {
+            try {
+                ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
+                try (OutputStream out=new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
+                    out.write(new byte[]{97,98,99});
+                }
+                return pipe[0];
+            } catch (IOException e) { throw new FileNotFoundException(e.toString()); }
+        }
         File data=new File(getContext().getCacheDir(),"abc.txt");
         synchronized(this) {
             try (FileOutputStream out=new FileOutputStream(data)) {out.write(new byte[]{97,98,99});}

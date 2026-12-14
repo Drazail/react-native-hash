@@ -104,7 +104,7 @@ An unavailable secure generator raises an error. Deterministic operations such a
 
 ### Files on Android, iOS and Expo Go
 
-Import from `react-native-hash/files` in a linked app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and import the same functions from `react-native-hash/expo/files`. Supply a readable absolute path, a local file URL, or an Android document URI with a current read grant. Directory scans on Android require a readable directory or a tree grant.
+Import from `react-native-hash/files` in a linked app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and import the same functions from `react-native-hash/expo/files`. Supply a readable absolute path, a local file URL, or an Android document URI with a current read grant. Directory scans on Android require a readable directory or a tree grant. Expo SDK 58 streams granted Android documents into a temporary app-cache file so providers can supply pipes. Allow free space equal to the document size. The adapter removes its copy when the operation settles.
 
 ```js
 import {

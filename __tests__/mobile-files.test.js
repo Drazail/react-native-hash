@@ -59,6 +59,23 @@ test('Expo reads irregular chunks to EOF and closes its handle on success and fa
   await expect(expo.hashFile('/file','SHA-256')).rejects.toThrow('grant lost');
   expect(close).toHaveBeenCalledTimes(2);
 });
+test('Expo removes the private copy when a provider fails or a read is cancelled',async()=>{
+  const remove=jest.fn(), copy=jest.fn(), open=jest.fn();
+  jest.resetModules();
+  jest.doMock('expo-file-system',()=>({
+    Paths:{cache:'cache'}, FileMode:{ReadOnly:'r'},
+    Directory:class { create(){} delete(){remove();} },
+    File:class { copy(target){return copy(target);} open(){return open();} }
+  }),{virtual:true});
+  const expo=require('react-native-hash/expo/files');
+  copy.mockRejectedValueOnce(Error('permission revoked'));
+  await expect(expo.hashFile('content://provider/doc','SHA-256')).rejects.toThrow('permission revoked');
+  const controller=new AbortController();
+  copy.mockImplementationOnce(()=>controller.abort());
+  await expect(expo.hashFile('content://provider/pipe','SHA-256',{signal:controller.signal})).rejects.toBeDefined();
+  expect(open).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledTimes(2);
+});
 test('streaming HMAC agrees with OpenSSL for long keys and uneven byte views',async()=>{
   const key=new Uint8Array(222).fill(9), bytes=new Uint8Array(16001).fill(3);
   for (const [alg,ref] of [['HmacSHA256','sha256'],['HMAC-SHA3-512','sha3-512']]) {

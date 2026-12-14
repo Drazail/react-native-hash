@@ -24,6 +24,7 @@ public final class Grant extends Activity {
         Uri document = DocumentsContract.buildDocumentUri(Documents.AUTH,"abc");
         ClipData clips = ClipData.newRawUri("fixture document", document);
         clips.addItem(new ClipData.Item(root));
+        clips.addItem(new ClipData.Item(DocumentsContract.buildDocumentUri(Documents.AUTH,"pipe")));
         launch.setClipData(clips);
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
         grantUriPermission(target,root,flags);

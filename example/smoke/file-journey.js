@@ -31,6 +31,7 @@ export async function runFileJourney(api,root) {
   if (Platform.OS==='android') {
     const authority='content://org.rnh.fixture.docs';
     const digest=await api.hashFile(authority+'/document/abc','SHA-256');
+    if (await api.hashFile(authority+'/document/pipe','SHA-256')!==digest) throw Error('Non-seekable document mismatch');
     const folder=await api.hashFilesForFolder(authority+'/tree/root','SHA-256');
     if (digest!=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' ||
         folder.FilesCount!==1 || Object.values(folder.results)[0]!==digest) throw Error('Android URI grant mismatch');
