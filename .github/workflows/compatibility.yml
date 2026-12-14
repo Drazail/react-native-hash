@@ -205,7 +205,7 @@ jobs:
 
           output="$RUNNER_TEMP/ios-build"
           xcodebuild "${project[@]}" -scheme "$app" -configuration Release \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
+            -destination "id=$simulator" ONLY_ACTIVE_ARCH=YES -derivedDataPath "$output" \
             CODE_SIGNING_ALLOWED=NO build
           bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
           if [[ "$INTEGRATION" == expo ]]; then bash smoke/ios-go.sh "$simulator"; fi
