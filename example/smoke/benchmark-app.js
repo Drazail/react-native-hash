@@ -1,11 +1,11 @@
 import React, {useEffect} from 'react';
 import {AppRegistry, Text} from 'react-native';
 import {name} from './app.json';
-import {hashFile} from './benchmark-backend';
+import {hashFile,fixturePath} from './benchmark-backend';
 
 async function measure() {
-  const path='/data/user/0/com.example/files/rnh-benchmark.bin';
-  const warm=await hashFile(path,'SHA-256');
+  const warm=await hashFile(fixturePath,'SHA-256');
+  for (let i=0;i<2;i++) await hashFile(fixturePath,'SHA-256');
   const times=[];
   let previous=performance.now(), worstGap=0;
   const tick=()=>{const now=performance.now(); worstGap=Math.max(worstGap,now-previous); previous=now;};
@@ -13,7 +13,7 @@ async function measure() {
   try {
     for (let i=0;i<5;i++) {
       const start=performance.now();
-      if (await hashFile(path,'SHA-256')!==warm) throw Error('Digest changed during measurement');
+      if (await hashFile(fixturePath,'SHA-256')!==warm) throw Error('Digest changed during measurement');
       times.push(performance.now()-start);
       tick();
     }

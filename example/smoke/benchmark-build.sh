@@ -14,6 +14,9 @@ for version in baseline candidate; do
   else
     echo "export {hashFile} from 'react-native-hash/files';" > "$app/benchmark-backend.js"
   fi
+  package="com.example.$version"
+  sed -i "s/applicationId \"com.example\"/applicationId \"$package\"/" "$app/android/app/build.gradle"
+  echo "export const fixturePath='/data/user/0/$package/files/rnh-benchmark.bin';" >> "$app/benchmark-backend.js"
   # Seed from the app UID before RN starts. Scoped storage also applies to release apps.
   sed -i '/super.onCreate()/a\    java.io.File(filesDir, "rnh-benchmark.bin").outputStream().use { out -> val block = ByteArray(1048576); repeat(64) { out.write(block) } }' \
     "$app/android/app/src/main/java/com/example/MainApplication.kt"
