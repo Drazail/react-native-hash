@@ -83,3 +83,17 @@ test('streaming HMAC agrees with OpenSSL for long keys and uneven byte views',as
     expect(Buffer.from(tag).toString('hex')).toBe(createHmac(ref,key).update(bytes).digest('hex'));
   }
 });
+
+test('plain classic files use the 4.x reader and scoped operations keep their profile options',async()=>{
+  const old=jest.fn().mockResolvedValue('legacy digest'), profile=jest.fn().mockResolvedValue('profile digest');
+  jest.resetModules();
+  jest.doMock('react-native',()=>({NativeModules:{RNHash:{hashFile:old,hashFileProfile:profile}}}));
+  const files=require('react-native-hash/files');
+  await expect(files.hashFile('/single','SHA-256')).resolves.toBe('legacy digest');
+  expect(old).toHaveBeenCalledWith('/single','SHA-256');
+  const controller=new AbortController();
+  await expect(files.hashFile('/single','SHA-256',{signal:controller.signal})).resolves.toBe('profile digest');
+  await expect(files.hashFile('/single','SHAKE128',{outputLength:13})).resolves.toBe('profile digest');
+  expect(profile).toHaveBeenCalledTimes(2);
+  expect(profile.mock.calls[1].slice(0,5)).toEqual(['/single','/single','SHAKE128',13,null]);
+});

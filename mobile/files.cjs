@@ -1,4 +1,3 @@
-const {decodeBytes} = require('react-hash/codecs');
 const fixed = new Set(['MD5','SHA-1','SHA-224','SHA-256','SHA-384','SHA-512','SHA-512/224','SHA-512/256',
   'keccak','SHA3-224','SHA3-256','SHA3-384','SHA3-512','RIPEMD-160']);
 const macs = new Set(['HmacMD5','HmacSHA1','HmacSHA224','HmacSHA256','HmacSHA384','HmacSHA512',
@@ -42,6 +41,7 @@ function fileAPI(host) {
     finally { owned.fill(0); }
   }
   async function verifyFileHmac(path,key,algorithm,tag,options) {
+    const {decodeBytes}=require('react-hash/codecs');
     const expected=typeof tag==='string' ? decodeBytes(tag,'hex') : byteView(tag).slice();
     const actual=decodeBytes(await hmacFile(path,key,algorithm,options),'hex');
     if (actual.length!==expected.length) return false;
