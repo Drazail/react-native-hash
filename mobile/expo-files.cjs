@@ -27,7 +27,9 @@ async function* readFile(path,signal) {
 const api=fileAPI({
   stat(path) {
     const uri=fileUri(path);
-    const item=Paths.info(uri).isDirectory ? new Directory(uri) : new File(uri);
+    // Android Paths.info accepts file URLs only. SAF uses the granted document.
+    const directory=uri.startsWith('content://') ? new Directory(uri).exists : Paths.info(uri).isDirectory;
+    const item=directory ? new Directory(uri) : new File(uri);
     return describe(item,path);
   },
   list(path) {

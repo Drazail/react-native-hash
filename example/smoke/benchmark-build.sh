@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+work=$RUNNER_TEMP/file-bench
+mkdir -p "$work/registry"
+name=$(npm pack react-native-hash@4.0.0 --silent --pack-destination "$work/registry")
+for version in baseline candidate; do
+  archive="$RNH_ARCHIVE"
+  if [[ "$version" == baseline ]]; then archive="$work/registry/$name"; fi
+  RNH_ARCHIVE="$archive" bash example/smoke/prepare.sh "$work/$version"
+  app="$work/$version"
+  cp example/smoke/benchmark-app.js "$app/index.js"
+  if [[ "$version" == baseline ]]; then
+    echo "import RNHash from 'react-native-hash'; export const hashFile=(...args)=>RNHash.hashFile(...args);" > "$app/benchmark-backend.js"
+  else
+    echo "export {hashFile} from 'react-native-hash/files';" > "$app/benchmark-backend.js"
+  fi
+  # Allow the local measurement collector on the emulator loopback in this fixture.
+  sed -i 's/android:usesCleartextTraffic="[^"]*"/android:usesCleartextTraffic="true"/' "$app/android/app/src/main/AndroidManifest.xml"
+  (cd "$app/android" && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64)
+done

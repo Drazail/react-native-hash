@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.rnh.fixture">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+  <application android:label="Hash test documents" android:debuggable="true">
+    <provider android:name=".Documents" android:authorities="org.rnh.fixture.docs"
+      android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+      <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter>
+    </provider>
+    <receiver android:name=".Grant" android:exported="true"/>
+  </application>
+</manifest>

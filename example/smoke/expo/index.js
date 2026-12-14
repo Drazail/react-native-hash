@@ -26,8 +26,8 @@ async function fileFixture() {
         if (!rejected) throw Error('Modified AES packet accepted');
       }
     }
-    for (const child of ['first','second','empty']) new Directory(root,child).create();
-    for (const [name,text] of [['first/one.txt','abc'],['second/two.txt','hello'],['second/three.txt','abc']]) {
+    for (const child of ['first','second','empty','details']) new Directory(root,child).create();
+    for (const [name,text] of [['first/one.txt','abc'],['second/two.txt','hello'],['second/three.txt','abc'],['details/zero.dat',''],['details/sample-?.txt','a'.repeat(131075)]]) {
       const file=new File(root,name);
       file.create();
       file.write(text);

@@ -8,7 +8,9 @@ xcrun simctl bootstatus "$simulator" -b
 xcrun simctl install "$simulator" "$app"
 bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 fixture="$(xcrun simctl get_app_container "$simulator" "$bundle_id" data)/Documents/rn-hash-smoke"
-mkdir -p "$fixture"/{first,second,empty}
+mkdir -p "$fixture"/{first,second,empty,details}
+python3 -c 'import sys; open(sys.argv[1], "wb").write(b"a"*131075)' "$fixture/details/sample-?.txt"
+: > "$fixture/details/zero.dat"
 printf abc > "$fixture/first/one.txt"
 printf hello > "$fixture/second/two.txt"
 printf abc > "$fixture/second/three.txt"
