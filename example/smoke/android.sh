@@ -39,7 +39,7 @@ if [[ "$mode" == expo-go ]]; then
 else
   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
   adb shell run-as com.example mkdir -p files/rn-hash-smoke/first files/rn-hash-smoke/second files/rn-hash-smoke/empty files/rn-hash-smoke/details
-  python3 -c 'import sys; sys.stdout.buffer.write(b"a"*131075)' | adb shell -T run-as com.example tee files/rn-hash-smoke/details/sample-?.txt >/dev/null
+  python3 -c 'import sys; sys.stdout.buffer.write(b"a"*131075)' | adb shell -T run-as com.example tee files/rn-hash-smoke/details/sample-π.txt >/dev/null
   adb shell run-as com.example touch files/rn-hash-smoke/details/zero.dat
   printf abc | adb shell -T run-as com.example tee files/rn-hash-smoke/first/one.txt >/dev/null
   printf hello | adb shell -T run-as com.example tee files/rn-hash-smoke/second/two.txt >/dev/null

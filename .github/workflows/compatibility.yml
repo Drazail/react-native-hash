@@ -177,6 +177,14 @@ jobs:
         env:
           INTEGRATION: ${{ matrix.integration }}
         run: |
+          simulator=$(xcrun simctl list devices available -j | node -e '
+            const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const simulator = Object.values(devices).flat().find(device => device.name.startsWith("iPhone"));
+            if (!simulator) throw new Error("No available iPhone simulator");
+            process.stdout.write(simulator.udid);
+          ')
+          # Boot while CocoaPods/SwiftPM and Xcode build the unsigned app.
+          xcrun simctl bootstatus "$simulator" -b > "$RUNNER_TEMP/hash-simulator-boot.log" 2>&1 &
           app=example
           case "$INTEGRATION" in
             cocoapods)
@@ -199,12 +207,6 @@ jobs:
           xcodebuild "${project[@]}" -scheme "$app" -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
             CODE_SIGNING_ALLOWED=NO build
-          simulator=$(xcrun simctl list devices available -j | node -e '
-            const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            const simulator = Object.values(devices).flat().find(device => device.name.startsWith("iPhone"));
-            if (!simulator) throw new Error("No available iPhone simulator");
-            process.stdout.write(simulator.udid);
-          ')
           bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
           if [[ "$INTEGRATION" == expo ]]; then bash smoke/ios-go.sh "$simulator"; fi
 

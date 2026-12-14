@@ -27,7 +27,7 @@ async function fileFixture() {
       }
     }
     for (const child of ['first','second','empty','details']) new Directory(root,child).create();
-    for (const [name,text] of [['first/one.txt','abc'],['second/two.txt','hello'],['second/three.txt','abc'],['details/zero.dat',''],['details/sample-?.txt','a'.repeat(131075)]]) {
+    for (const [name,text] of [['first/one.txt','abc'],['second/two.txt','hello'],['second/three.txt','abc'],['details/zero.dat',''],['details/sample-π.txt','a'.repeat(131075)]]) {
       const file=new File(root,name);
       file.create();
       file.write(text);

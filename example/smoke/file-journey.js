@@ -21,18 +21,22 @@ export async function runFileJourney(api,root) {
     if (await api.hmacFile(path,key,alg)!==tag || !await api.verifyFileHmac(path,key,alg,tag) ||
         await api.verifyFileHmac(path,key,alg,tag.slice(2))) throw Error('File MAC mismatch: '+alg);
   }
-  for (const [name,bytes] of [['sample-?.txt',new Uint8Array(131075).fill(97)],['zero.dat',new Uint8Array()]]) {
+  for (const [name,bytes] of [['sample-π.txt',new Uint8Array(131075).fill(97)],['zero.dat',new Uint8Array()]]) {
     const digest=encodeBytes(await digestStream([bytes],'SHA-256'),'hex');
-    if (await api.hashFile(root+'/details/'+name,'SHA-256')!==digest) throw Error('Boundary file mismatch: '+name);
+    if (await api.hashFile(root+'/details/'+(root.startsWith('file:') ? encodeURIComponent(name) : name),'SHA-256')!==digest) throw Error('Boundary file mismatch: '+name);
   }
   const batches=[];
   await api.hashFilesForFolder(root+'/empty','SHA-256',{batchSize:1,onBatch:b=>batches.push(b)});
   if (batches.length!==1 || batches[0].FilesCount!==0 || !batches[0].isFinalBatch) throw Error('Empty terminal batch missing');
   if (Platform.OS==='android') {
     const authority='content://org.rnh.fixture.docs';
-    const digest=await api.hashFile(authority+'/document/abc','SHA-256');
-    if (await api.hashFile(authority+'/document/pipe','SHA-256')!==digest) throw Error('Non-seekable document mismatch');
-    const folder=await api.hashFilesForFolder(authority+'/tree/root','SHA-256');
+    async function providerCall(label,operation) {
+      try { return await operation(); }
+      catch (error) { throw Error(label+': '+String(error)); }
+    }
+    const digest=await providerCall('granted document',()=>api.hashFile(authority+'/document/abc','SHA-256'));
+    if (await providerCall('pipe document',()=>api.hashFile(authority+'/document/pipe','SHA-256'))!==digest) throw Error('Non-seekable document mismatch');
+    const folder=await providerCall('granted tree',()=>api.hashFilesForFolder(authority+'/tree/root','SHA-256'));
     if (digest!=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' ||
         folder.FilesCount!==1 || Object.values(folder.results)[0]!==digest) throw Error('Android URI grant mismatch');
     let denied=false;
