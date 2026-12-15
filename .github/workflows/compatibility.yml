@@ -115,6 +115,13 @@ jobs:
           for attempt in 1 2 3; do
             if ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 2>&1 | tee "$RUNNER_TEMP/android-debug-build.log"; then break; fi
             if [[ $attempt == 3 ]] || ! grep -Eiq 'could not resolve|could not (GET|HEAD)|timed out|temporarily unavailable' "$RUNNER_TEMP/android-debug-build.log"; then exit 1; fi
+            if grep -Fq "could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:" "$RUNNER_TEMP/android-debug-build.log"; then
+              # The disposable consumer already has the exact JDK 17 requested
+              # by RN. Its optional JDK downloader requires the plugin portal.
+              "$JAVA_HOME/bin/javac" -version | grep -E '^javac 17[.]'
+              sed -i '/^plugins { id("org\.gradle\.toolchains\.foojay-resolver-convention")\.version("1\.0\.0") }$/d' \
+                ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
+            fi
             sleep 15
           done
       - name: Build synthetic document provider for URI grant checks
