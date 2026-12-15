@@ -14,6 +14,10 @@ for (const bits of [256,384,512]) {
   add('host-bytes','hkdf-sha'+bits,'hkdfSha'+bits,'hkdf','SHA-'+bits);
   add('host-bytes','pbkdf2-sha'+bits,'pbkdf2','pbkdf2','SHA-'+bits,false);
 }
+for (const bits of [224,256,384,512])
+  add('host-bytes','sha3-'+bits,'sha3_'+bits,'digest','SHA3-'+bits,false);
+for (const bits of [224,256])
+  add('host-bytes','sha512-'+bits,'sha512_'+bits,'digest','SHA-512/'+bits,false);
 add('host-bytes','pbkdf2','pbkdf2','pbkdf2');
 for (const [entry,profile] of Object.entries({'aes128-gcm':'AES-128-GCM','aes256-gcm':'AES-256-GCM','chacha20-poly1305':'ChaCha20-Poly1305',aead:undefined})) {
   for (const op of ['encrypt','decrypt']) add('host-cipher',entry,op,op,profile,false);
@@ -88,7 +92,7 @@ exports.writeMobile=function(name,base,directory,write,namedHooks) {
           'import {useSelectedBytes} from "react-hash/src/Hash/Hooks/useSelectedBytes";',
           'const digest=(m,a,n)=>digestBytes(m,a,n===undefined ? undefined : {outputLength:n});',
           'export function useDigestBytes(a="SHA-256",m,n) { return useSelectedBytes(digest,a,m,n); }');
-        else if (/^(sha[0-9]+|md5)$/.test(operation)) imports.push(
+        else if (/^(sha[0-9]+(_[0-9]+)?|md5)$/.test(operation)) imports.push(
           'import {useFixedDigest} from "react-hash/src/Hash/Hooks/useFixedDigest";',
           'export function '+hookName(operation)+'(m) { return useFixedDigest('+operation+',m); }');
         else imports.push('export function '+hookName(operation)+'() { return useCryptoAction('+operation+'); }');

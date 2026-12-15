@@ -162,6 +162,10 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   const signature = await ed25519Sign(privateKey, bytes);
   check(await ed25519Verify(publicKey, bytes, signature), 'Generated Ed25519 key failed verification');
   check(encodeBytes(await sha256(bytes), 'hex') === abc, 'Opt-in SHA-256 digest differs');
+  for (const name of ['SHA3-224','SHA3-256','SHA3-384','SHA3-512','SHA-512/224','SHA-512/256']) {
+    check(encodeBytes(await accelerated.digestBytes(bytes,name),'hex')===
+      encodeBytes(await portable.digestBytes(bytes,name),'hex'),name+' mobile binary digest');
+  }
   const tag = await computeHmac(bytes, Uint8Array.of(107, 101, 121));
   check(encodeBytes(tag, 'hex') === '9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab',
     'Opt-in HMAC-SHA256 hook differs');

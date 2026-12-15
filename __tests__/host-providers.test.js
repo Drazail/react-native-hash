@@ -14,6 +14,18 @@ afterEach(()=>{
   else delete globalThis.crypto;
 });
 const b64=s=>Buffer.from(s,'base64');
+test('FIPS SHA-3 and truncated SHA-512 use the matching public profile',async()=>{
+  const api=require('react-native-hash/sha3-256');
+  const truncated=require('react-native-hash/sha512-224');
+  const data=Uint8Array.of(97,98,99);
+  const group=jest.fn(async(messages,key,algorithm)=>messages.map(m=>
+    createHash(algorithm==='SHA3-256' ? 'sha3-256' : 'sha512-224').update(b64(m)).digest('hex')));
+  NativeModules.RNHash={digestGroup:group};
+  for (const [compute,name] of [[api.sha3_256,'sha3-256'],[truncated.sha512_224,'sha512-224']])
+    expect(Buffer.from(await compute(data))).toEqual(createHash(name).update(data).digest());
+  expect(group.mock.calls.map(args=>args[2])).toEqual(['SHA3-256','SHA-512/224']);
+  expect(await core.digestBytes(data,'keccak')).not.toEqual(await api.sha3_256(data));
+});
 test('Android single-message SHA-256 avoids base64 bridge overhead while batches still use one call',async()=>{
   Platform.OS='android';
   Object.defineProperty(globalThis,'crypto',{configurable:true,value:undefined});

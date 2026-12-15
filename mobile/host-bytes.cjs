@@ -1,6 +1,7 @@
 const {encodeBytes,decodeBytes}=require('react-hash/codecs');
 const {NativeModules,Platform}=require('react-native');
 const digests=new Set(['MD5','SHA-1','SHA-224','SHA-256','SHA-384','SHA-512']);
+const platformDigests=new Set(['SHA-512/224','SHA-512/256','SHA3-224','SHA3-256','SHA3-384','SHA3-512']);
 const macs=new Set(['HmacMD5','HmacSHA1','HmacSHA224','HmacSHA256','HmacSHA384','HmacSHA512']);
 const webHashes=new Set(['SHA-1','SHA-256','SHA-384','SHA-512']);
 const bufferLength=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'byteLength').get;
@@ -36,6 +37,9 @@ function expoDigest(input,profile) {
 function digest(fallback,algorithm) {
   return async function(message,...args) {
     const selected=algorithm ?? args[0];
+    // Forward options to the engine so each profile retains its length policy.
+    if (platformDigests.has(selected) && (algorithm || args[1]===undefined) && singleMessageBridge(selected))
+      return decodeBytes((await digestGroup([message],null,selected))[0],'hex');
     if (digests.has(selected)) {
       const expo=expoDigest(message,selected);
       if (expo) return expo;

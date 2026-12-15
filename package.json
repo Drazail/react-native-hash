@@ -393,21 +393,25 @@
     },
     "./sha3-224": {
       "types": "./crypto-entries/sha3-224.d.ts",
+      "react-native": "./crypto-entries/sha3-224.native.js",
       "require": "./crypto-entries/sha3-224.cjs",
       "default": "./crypto-entries/sha3-224.mjs"
     },
     "./sha3-256": {
       "types": "./crypto-entries/sha3-256.d.ts",
+      "react-native": "./crypto-entries/sha3-256.native.js",
       "require": "./crypto-entries/sha3-256.cjs",
       "default": "./crypto-entries/sha3-256.mjs"
     },
     "./sha3-384": {
       "types": "./crypto-entries/sha3-384.d.ts",
+      "react-native": "./crypto-entries/sha3-384.native.js",
       "require": "./crypto-entries/sha3-384.cjs",
       "default": "./crypto-entries/sha3-384.mjs"
     },
     "./sha3-512": {
       "types": "./crypto-entries/sha3-512.d.ts",
+      "react-native": "./crypto-entries/sha3-512.native.js",
       "require": "./crypto-entries/sha3-512.cjs",
       "default": "./crypto-entries/sha3-512.mjs"
     },
@@ -425,11 +429,13 @@
     },
     "./sha512-224": {
       "types": "./crypto-entries/sha512-224.d.ts",
+      "react-native": "./crypto-entries/sha512-224.native.js",
       "require": "./crypto-entries/sha512-224.cjs",
       "default": "./crypto-entries/sha512-224.mjs"
     },
     "./sha512-256": {
       "types": "./crypto-entries/sha512-256.d.ts",
+      "react-native": "./crypto-entries/sha512-256.native.js",
       "require": "./crypto-entries/sha512-256.cjs",
       "default": "./crypto-entries/sha512-256.mjs"
     },
