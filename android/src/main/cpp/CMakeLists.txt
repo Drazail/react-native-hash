@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(rnh_stream C)
+set(ENGINE "${CMAKE_CURRENT_LIST_DIR}/../../../../ios/engine")
+add_library(rnh_stream SHARED stream_jni.c "${ENGINE}/react_hash.c")
+target_include_directories(rnh_stream PRIVATE "${ENGINE}")
+target_compile_options(rnh_stream PRIVATE -fvisibility=hidden -Wall)

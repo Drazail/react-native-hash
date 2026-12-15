@@ -1,5 +1,5 @@
-#import <React/RCTBridgeModule.h>
+#import <React/RCTEventEmitter.h>
 
-@interface RnHash : NSObject <RCTBridgeModule>
+@interface RnHash : RCTEventEmitter
 
 @end

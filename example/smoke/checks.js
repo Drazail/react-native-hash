@@ -1,6 +1,15 @@
 import React, {useEffect, useState} from 'react';
 import {DeviceEventEmitter, Platform, Text} from 'react-native';
 import RNHash, {CONSTANTS, JSHash, JSHmac} from 'react-native-hash';
+import {sha256} from 'react-native-hash/sha256';
+import * as accelerated from 'react-native-hash/core';
+import * as portable from 'react-hash/core';
+import * as mobileAead from 'react-native-hash/aead';
+import * as portableAead from 'react-hash/aead';
+import {randomBytes} from 'react-native-hash/random';
+import {generateEd25519KeyPair, ed25519Sign, ed25519Verify} from 'react-native-hash/ed25519';
+import {encodeBytes} from 'react-native-hash/codecs';
+import {useHmacSha256} from 'react-native-hash/hooks/hmac-sha256';
 
 const algorithm = CONSTANTS.HashAlgorithms.sha256;
 const hmacAlgorithm = CONSTANTS.HmacAlgorithms.HmacSHA256;
@@ -8,7 +17,7 @@ const eventName = CONSTANTS.Events.onBatchReccieved;
 const fixtureServer = 'http://localhost:8765';
 const abc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 const hello = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
-const root = '/data/user/0/com.example/files/rn-hash-smoke';
+const root = Platform.OS === 'ios' ? RNHash?.documentsDirectory + '/rn-hash-smoke' : '/data/user/0/com.example/files/rn-hash-smoke';
 const first = root + '/first';
 const second = root + '/second';
 const empty = root + '/empty';
@@ -90,6 +99,10 @@ async function checkNativeUrl() {
   'Native URL digest differs for the multi-chunk response');
   await checkRejected(RNHash.hashUrl(url, 'GET', headers, algorithm), 'HTTP error response for GET');
   await checkRejected(RNHash.hashUrl(url, 'POST', {}, algorithm), 'HTTP error response without the fixture header');
+  check(await RNHash.hashUrl(fixtureServer+'/empty','GET',{},algorithm)===
+    'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855','Empty HTTP response');
+  if (Platform.OS==='ios')
+    await checkRejected(RNHash.hashUrl(fixtureServer+'/interrupted','GET',{},'BLAKE3'),'Interrupted iOS HTTP response');
 }
 
 async function checkNativePaths() {
@@ -140,33 +153,152 @@ async function checkNativePaths() {
   await checkRejected(folders([first, missing]), 'Missing root in multi-folder hashing');
 }
 
-async function exercisePackage(expectNativeAndroid) {
+async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture, stage) {
+  installEntropy();
+  const random = randomBytes(65537);
+  check(random.length === 65537 && random.some(Boolean), 'Secure random byte generation failed');
+  const bytes = Uint8Array.of(97, 98, 99);
+  const {publicKey, privateKey} = await generateEd25519KeyPair();
+  const signature = await ed25519Sign(privateKey, bytes);
+  check(await ed25519Verify(publicKey, bytes, signature), 'Generated Ed25519 key failed verification');
+  check(encodeBytes(await sha256(bytes), 'hex') === abc, 'Opt-in SHA-256 digest differs');
+  for (const name of ['SHA3-224','SHA3-256','SHA3-384','SHA3-512','SHA-512/224','SHA-512/256']) {
+    check(encodeBytes(await accelerated.digestBytes(bytes,name),'hex')===
+      encodeBytes(await portable.digestBytes(bytes,name),'hex'),name+' mobile binary digest');
+  }
+  const tag = await computeHmac(bytes, Uint8Array.of(107, 101, 121));
+  check(encodeBytes(tag, 'hex') === '9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab',
+    'Opt-in HMAC-SHA256 hook differs');
   check(await JSHash('abc', algorithm) === abc, 'Public JS digest differs');
   check(await JSHmac('The quick brown fox jumps over the lazy dog', 'key',
     hmacAlgorithm)
     === 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8',
   'Public JS HMAC differs');
 
-  if (expectNativeAndroid) {
-    check(typeof RNHash?.hashFile === 'function', 'Android native module was not autolinked');
+  const kdfKey=Uint8Array.of(0xff,0,42), salt=new Uint8Array(0), info=Uint8Array.of(0,7);
+  for (const width of [256,384,512]) {
+    const opts={prf:'HMAC-SHA'+width,iterations:17,length:69};
+    check(encodeBytes(await accelerated.pbkdf2(kdfKey,salt,opts),'hex')===
+      encodeBytes(await portable.pbkdf2(kdfKey,salt,opts),'hex'),'PBKDF2 '+width);
+    const hkdf='hkdfSha'+width;
+    check(encodeBytes(await accelerated[hkdf](kdfKey,salt,info,69),'hex')===
+      encodeBytes(await portable[hkdf](kdfKey,salt,info,69),'hex'),'HKDF '+width);
+  }
+  for (const profile of ['AES-128-GCM','AES-256-GCM','ChaCha20-Poly1305']) {
+    const sender=mobileAead.generateKey(profile);
+    const key=profile==='ChaCha20-Poly1305' ? sender.exportKey() : sender;
+    const packet=await mobileAead.encrypt(profile,sender,bytes,info);
+    check(encodeBytes(await portableAead.decrypt(profile,key,packet,info),'hex')==='616263',profile+' portable open');
+    check(encodeBytes(await mobileAead.decrypt(profile,key,packet,info),'hex')==='616263',profile+' host open');
+    packet[packet.length-1]^=1;
+    await checkRejected(mobileAead.decrypt(profile,key,packet,info),'tampered '+profile);
+  }
+  for (const [curve,generate] of [['p256','generateP256KeyPair'],['p384','generateP384KeyPair'],['p521','generateP521KeyPair']]) {
+    stage(curve+' signature');
+    const pair=await accelerated[generate]();
+    const sig=await accelerated[curve+'Sign'](pair.privateKey,bytes);
+    check(await portable[curve+'Verify'](pair.publicKey,bytes,sig),curve+' reference verify');
+    check(await accelerated[curve+'Verify'](pair.publicKey,bytes,sig),curve+' mobile verify');
+  }
+  const wrapKey=new Uint8Array(32), raw=new Uint8Array(16);
+  const wrapped=await accelerated.aesWrapKey('AES-KW',wrapKey,raw);
+  check(encodeBytes(wrapped,'hex')===encodeBytes(await portable.aesWrapKey('AES-KW',wrapKey,raw),'hex'),'AES-KW');
+  for (const suite of ['X25519-HKDF-SHA256-AES-128-GCM','P-256-HKDF-SHA256-AES-128-GCM','X25519-HKDF-SHA256-ChaCha20Poly1305']) {
+    stage(suite);
+    const pair=await accelerated.generateHpkeKeyPair(suite);
+    const packet=await accelerated.hpkeSeal(suite,pair.publicKey,bytes,info,salt);
+    check(encodeBytes(await portable.hpkeOpen(suite,pair.privateKey,packet,info,salt),'hex')==='616263',suite+' portable open');
+    const reference=await portable.hpkeSeal(suite,pair.publicKey,bytes,info,salt);
+    check(encodeBytes(await accelerated.hpkeOpen(suite,pair.privateKey,reference,info,salt),'hex')==='616263',suite+' mobile open');
+    const sender=await accelerated.setupHpkeSender(suite,pair.publicKey,info);
+    const receiver=await portable.setupHpkeRecipient(suite,pair.privateKey,sender.enc,info);
+    try {
+      for (let i=0;i<2;i++) {
+        const sealed=await sender.seal(bytes,info);
+        check(encodeBytes(await receiver.open(sealed,info),'hex')==='616263',suite+' sequence');
+      }
+      check(encodeBytes(await sender.exportSecret(info,32),'hex')===encodeBytes(await receiver.exportSecret(info,32),'hex'),suite+' exporter');
+    } finally { sender.close(); receiver.close(); }
+  }
+  const prepared=await mobileAead.prepareAesGcmKey('AES-128-GCM',raw);
+  const encrypted=await prepared.encrypt(bytes,info);
+  const opening=prepared.decryptBuffer(encrypted,info);
+  prepared.close();
+  check(encodeBytes(await opening,'hex')==='616263','Prepared AES in flight');
+  await checkRejected(prepared.decrypt(encrypted,info),'Closed AES key');
+  if (RNHash?.hostCrypto) {
+    if (Platform.OS==='ios' && parseInt(Platform.Version,10)>=26) {
+      const kem=await portable.generateMlKem768KeyPair();
+      const encapsulated=await accelerated.mlKem768Encapsulate(kem.publicKey);
+      check(encodeBytes(encapsulated.sharedSecret,'hex')===encodeBytes(await portable.mlKem768Decapsulate(kem.privateKey,encapsulated.ciphertext),'hex'),'ML-KEM portable decapsulation');
+      const dsa=await portable.generateMlDsa65KeyPair();
+      const signature=await portable.mlDsa65Sign(dsa.privateKey,bytes,info);
+      check(await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,info),'ML-DSA mobile verify');
+      check(!await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,salt),'ML-DSA wrong context');
+    }
+    stage('RSA');
+    const rsa=await accelerated.generateRsaKeyPair('PS384',2048);
+    const signature=await accelerated.rsaPssSign(rsa.privateKey,bytes,'PS384');
+    check(await portable.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS portable verify');
+    check(await accelerated.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS mobile verify');
+    const enc={...rsa.publicKey,alg:'RSA-OAEP-256'},dec={...rsa.privateKey,alg:'RSA-OAEP-256'};
+    const packet=await portable.rsaOaepEncrypt(enc,bytes,info);
+    check(encodeBytes(await accelerated.rsaOaepDecrypt(dec,packet,info),'hex')==='616263','RSA-OAEP label');
+    await checkRejected(accelerated.rsaOaepDecrypt(dec,packet,salt),'Wrong OAEP label');
+  }
+  stage('file providers');
+  await fileFixture(root);
+  if (expectNativeAndroid || (Platform.OS === 'ios' && RNHash)) {
+    check(typeof RNHash?.hashFile === 'function', 'Native module was not autolinked');
     await checkNativeStrings();
     await checkNativePaths();
     await checkNativeUrl();
   } else if (Platform.OS === 'android') {
     check(RNHash == null, 'Expo Go unexpectedly loaded the native module');
   }
+  stage('benchmarks');
+  const samples={};
+  async function compare(label,repeats,baseline,candidate) {
+    const times={portable:[],mobile:[]};
+    for (let round=0;round<5;round++) {
+      for (const engine of (round%2 ? ['mobile','portable'] : ['portable','mobile'])) {
+        const operation=engine==='mobile' ? candidate : baseline;
+        const start=performance.now();
+        for (let i=0;i<repeats;i++) await operation();
+        if (round) times[engine].push((performance.now()-start)/repeats);
+      }
+    }
+    samples[label]=times;
+  }
+  for (const size of [256,65536]) {
+    const input=new Uint8Array(size);
+    await compare('sha256-'+size,5,()=>portable.digestBytes(input,'SHA-256'),()=>accelerated.digestBytes(input,'SHA-256'));
+    await compare('hmac-sha256-'+size,3,()=>portable.hmacBytes(input,kdfKey,'HmacSHA256'),()=>accelerated.hmacBytes(input,kdfKey,'HmacSHA256'));
+  }
+  const options={prf:'HMAC-SHA256',iterations:1024,length:32};
+  await compare('pbkdf2-1024',1,()=>portable.pbkdf2(kdfKey,salt,options),()=>accelerated.pbkdf2(kdfKey,salt,options));
+  await compare('hkdf-96',3,()=>portable.hkdfSha256(kdfKey,salt,info,96),()=>accelerated.hkdfSha256(kdfKey,salt,info,96));
+  const block=new Uint8Array(4096);
+  const baselineKey=await portableAead.prepareAesGcmKey('AES-128-GCM',raw);
+  const mobileKey=await mobileAead.prepareAesGcmKey('AES-128-GCM',raw);
+  try {
+    await compare('aes128-gcm-prepared-4096',3,()=>baselineKey.encrypt(block,info),()=>mobileKey.encrypt(block,info));
+  } finally { baselineKey.close(); mobileKey.close(); }
+  return {platform:Platform.OS,version:Platform.Version,linked:Boolean(RNHash?.digestGroup),milliseconds:samples};
 }
 
-export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android'}) {
+export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android', installEntropy, fileFixture}) {
+  const [computeHmac] = useHmacSha256();
   const [status, setStatus] = useState('Running package smoke checks');
   useEffect(() => {
-    let timer;
+    let timer, currentStage="hashes and KDFs";
+    const stage=label=>{currentStage=label;};
     const deadline = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('Package call did not complete')), 20000);
+      timer = setTimeout(() => reject(new Error('Package call did not complete during '+currentStage)), 240000);
     });
-    Promise.race([exercisePackage(expectNativeAndroid), deadline]).then(
-      () => ({ok: true}),
-      error => ({ok: false, error: String(error)}),
+    Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture, stage), deadline]).then(
+      metrics => ({ok: true, metrics}),
+      error => ({ok: false, error: [String(error),error?.stack,JSON.stringify(error?.nativeStackAndroid)].filter(Boolean).join("\n")}),
     ).then(async result => {
       clearTimeout(timer);
       setStatus(result.ok ? 'Package smoke passed' : result.error);
@@ -181,6 +313,6 @@ export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android
       }
     });
     return () => clearTimeout(timer);
-  }, [expectNativeAndroid]);
+  }, [expectNativeAndroid, computeHmac, installEntropy, fileFixture]);
   return <Text>{status}</Text>;
 }

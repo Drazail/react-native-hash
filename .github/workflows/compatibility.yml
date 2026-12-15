@@ -18,6 +18,38 @@ jobs:
           node-version: '24'
       - run: npm install
       - run: npm test -- --runInBand --coverage=false
+      - run: node scripts/stage-native-engine.cjs
+      - name: Replay the JS contract against the published baseline and packed candidate
+        run: |
+          for version in baseline candidate; do
+            fixture="$RUNNER_TEMP/contract-$version"
+            mkdir -p "$fixture"
+            if [ "$version" = baseline ]; then
+              archive=$(npm pack react-native-hash@4.0.0 --silent --pack-destination "$fixture")
+            else
+              archive=$(npm pack --silent --pack-destination "$fixture")
+            fi
+            tar -xzf "$fixture/$archive" -C "$fixture"
+            ln -s "$PWD/node_modules" "$fixture/node_modules"
+            RNH_CONTRACT_ROOT="$fixture/package" npm test -- --runInBand --coverage=false --transformIgnorePatterns='node_modules/(?!(react-native|@react-native/[^/]+|react-native-hash)/)' --runTestsByPath __tests__/legacy-engine.test.js
+          done
+      - name: Verify packed crypto imports and TypeScript declarations
+        run: |
+          archive=("$RUNNER_TEMP"/contract-candidate/*.tgz)
+          consumer="$RUNNER_TEMP/crypto-consumer"
+          mkdir "$consumer"
+          cp __tests__/packed/crypto-{entries.mjs,types.ts} "$consumer"
+          cd "$consumer"
+          echo '{"name":"crypto-consumer","private":true}' > package.json
+          npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund "${archive[0]}" react@19.3.0 typescript@5.9.3
+          node crypto-entries.mjs
+          npx --no-install tsc --strict --noEmit --noUncheckedSideEffectImports --target ES2022 --module Node16 *-types.ts
+          npx --no-install tsc --strict --noEmit --noUncheckedSideEffectImports --target ES2022 --module ESNext --moduleResolution Bundler *-types.ts
+      - name: Share the verified candidate with mobile runners
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/contract-candidate/*.tgz
       - name: Check npm package contents
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/package.json"
@@ -25,16 +57,21 @@ jobs:
           const [{files}] = require(process.argv[2]);
           const paths = files.map(file => file.path);
           for (const file of ['index.js', 'index.d.ts', 'Package.swift', 'ios/module.modulemap',
-            'ios/RnHash.h', 'ios/RnHash.m',
+            'mobile/entropy.d.ts', 'mobile/entropy.cjs', 'mobile/native-entropy.cjs', 'mobile/expo-entropy.cjs',
+            'mobile/classic.cjs', 'mobile/classic.mjs', 'mobile/native-files.cjs', 'mobile/expo-files.cjs',
+            'ios/engine/react_hash.c', 'ios/engine/LICENSE', 'android/src/main/cpp/stream_jni.c',
+            'ios/RnHash.h', 'ios/RnHash.m', 'ios/providers/RNHRSA.swift', 'ios/providers/RNHProviders.swift',
+            'crypto-entries/ps384.native.js', 'crypto-entries/hooks/aes128-gcm.native.js', 'mobile/rsa-factory.js',
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
           }
-          if (paths.some(path => /^(Plans\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
+          if (paths.some(path => /^(Plans\/|\.github\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
             throw new Error('Development files were included in the npm package');
           }
           NODE
 
   android:
+    needs: javascript
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -43,6 +80,11 @@ jobs:
         consumer: [react-native, expo]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - run: printf 'RNH_ARCHIVE=%s\n' "$RUNNER_TEMP"/mobile-package/*.tgz >> "$GITHUB_ENV"
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -53,7 +95,7 @@ jobs:
       - name: Install Android toolchain
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358 cmake;3.22.1'
       - name: Install packed library in the example
         if: matrix.consumer == 'react-native'
         run: bash example/smoke/prepare.sh "$RUNNER_TEMP/hash-example"
@@ -68,7 +110,22 @@ jobs:
             https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.7/Expo-Go-58.0.7.apk
       - name: Build Android example
         working-directory: ${{ runner.temp }}/hash-example/android
-        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 2>&1 | tee "$RUNNER_TEMP/android-debug-build.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -Eiq 'could not resolve|could not (GET|HEAD)|timed out|temporarily unavailable' "$RUNNER_TEMP/android-debug-build.log"; then exit 1; fi
+            if grep -Fq "could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:" "$RUNNER_TEMP/android-debug-build.log"; then
+              # The disposable consumer already has the exact JDK 17 requested
+              # by RN. Its optional JDK downloader requires the plugin portal.
+              "$JAVA_HOME/bin/javac" -version | grep -E '^javac 17[.]'
+              sed -i '/^plugins { id("org\.gradle\.toolchains\.foojay-resolver-convention")\.version("1\.0\.0") }$/d' \
+                ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
+            fi
+            sleep 15
+          done
+      - name: Build synthetic document provider for URI grant checks
+        run: bash example/smoke/grants/build.sh "$RUNNER_TEMP/document-provider"
       - name: Enable KVM for the Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -83,6 +140,17 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash example/smoke/android.sh "$RUNNER_TEMP/hash-example"
+      - name: Check API 37 HPKE providers against RFC 9180
+        if: matrix.consumer == 'react-native'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            bash example/smoke/hpke/run.sh
+            bash example/smoke/android.sh "$RUNNER_TEMP/hash-example"
       - name: Run Expo Go and development build smoke checks
         if: matrix.consumer == 'expo'
         uses: reactivecircus/android-emulator-runner@v2
@@ -96,6 +164,7 @@ jobs:
             bash example/smoke/android.sh "$RUNNER_TEMP/hash-example" expo-dev-client
 
   ios:
+    needs: javascript
     runs-on: macos-26
     timeout-minutes: 50
     strategy:
@@ -104,6 +173,11 @@ jobs:
         integration: [cocoapods, swiftpm, expo]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - run: printf 'RNH_ARCHIVE=%s\n' "$RUNNER_TEMP"/mobile-package/*.tgz >> "$GITHUB_ENV"
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -128,6 +202,14 @@ jobs:
         env:
           INTEGRATION: ${{ matrix.integration }}
         run: |
+          simulator=$(xcrun simctl list devices available -j | node -e '
+            const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const simulator = Object.values(devices).flat().find(device => device.name.startsWith("iPhone"));
+            if (!simulator) throw new Error("No available iPhone simulator");
+            process.stdout.write(simulator.udid);
+          ')
+          # Boot while CocoaPods/SwiftPM and Xcode build the unsigned app.
+          xcrun simctl bootstatus "$simulator" -b > "$RUNNER_TEMP/hash-simulator-boot.log" 2>&1 &
           app=example
           case "$INTEGRATION" in
             cocoapods)
@@ -148,12 +230,80 @@ jobs:
 
           output="$RUNNER_TEMP/ios-build"
           xcodebuild "${project[@]}" -scheme "$app" -configuration Release \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
+            -destination "id=$simulator" ONLY_ACTIVE_ARCH=YES -derivedDataPath "$output" \
             CODE_SIGNING_ALLOWED=NO build
+          bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
+
+  ios-expo-go:
+    needs: javascript
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - name: Run the packed library inside stock Expo Go
+        run: |
           simulator=$(xcrun simctl list devices available -j | node -e '
             const {devices} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            const simulator = Object.values(devices).flat().find(device => device.name.startsWith("iPhone"));
-            if (!simulator) throw new Error("No available iPhone simulator");
-            process.stdout.write(simulator.udid);
-          ')
-          bash smoke/ios.sh "$output/Build/Products/Release-iphonesimulator/$app.app" "$simulator"
+            process.stdout.write(Object.values(devices).flat().find(d=>d.name.startsWith("iPhone")).udid);')
+          xcrun simctl bootstatus "$simulator" -b > "$RUNNER_TEMP/hash-simulator-boot.log" 2>&1 &
+          archives=("$RUNNER_TEMP"/mobile-package/*.tgz)
+          RNH_ARCHIVE="${archives[0]}" bash example/smoke/prepare-expo.sh "$RUNNER_TEMP/hash-go"
+          cd "$RUNNER_TEMP/hash-go"
+          bash smoke/ios-go.sh "$simulator"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: expo-go-ios-screen
+          path: |
+            ${{ runner.temp }}/expo-go.png
+            ${{ runner.temp }}/go-ui/result.xcresult
+          if-no-files-found: ignore
+
+  file-performance:
+    needs: javascript
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358 cmake;3.22.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-package
+          path: ${{ runner.temp }}/mobile-package
+      - name: Build identical release benchmark apps from both tarballs
+        run: |
+          archives=("$RUNNER_TEMP"/mobile-package/*.tgz)
+          RNH_ARCHIVE="${archives[0]}" bash example/smoke/benchmark-build.sh
+      - name: Enable emulator access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure SHA-256 throughput, process memory and timer gaps
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash example/smoke/benchmark-run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-performance
+          path: ${{ runner.temp }}/file-bench/results/

@@ -78,3 +78,21 @@ buck-out/
 /Plans/
 /.AGENT
 /AGENTS.md
+
+# Repository and contributor tooling
+/scripts/
+/android/src/test/
+/android/.classpath
+/android/.project
+/android/.settings/
+/android/README.md
+/android/gradlew
+/android/gradlew.bat
+/android/gradle/wrapper/
+/ios/*.xcodeproj/
+/ios/*.xcworkspace/
+/.github/
+/.eslintrc
+/.gitattributes
+/CODE_OF_CONDUCT.md
+/CONTRIBUTING.md

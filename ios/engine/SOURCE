@@ -1,0 +1,3 @@
+https://github.com/Drazail/react-hash/tree/eeb856fef4fdc84ebdcd179a485bbc04a5e922ae/src/native
+RSA factory and compatible stream sources: https://github.com/Drazail/react-hash/tree/14c3b24db2284a6ab83854fc3e62869a4d5f0902
+Regenerate with node scripts/stage-native-engine.cjs /path/to/react-hash

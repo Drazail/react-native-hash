@@ -1,0 +1,31 @@
+name: GoProbe
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+  SWIFT_VERSION: "5.0"
+targets:
+  ProbeHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.rnh.smoke.host
+  GoProbeTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: ProbeHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.rnh.smoke.ui
+      TEST_TARGET_NAME: ProbeHost
+schemes:
+  GoProbe:
+    build:
+      targets:
+        ProbeHost: all
+        GoProbeTests: [test]
+    test:
+      targets: [GoProbeTests]
