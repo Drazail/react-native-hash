@@ -2,6 +2,7 @@
 #import <Security/SecRandom.h>
 #import <math.h>
 #import "RNHDigest.h"
+#import <CommonCrypto/CommonCryptoError.h>
 #import <CommonCrypto/CommonKeyDerivation.h>
 #import <CommonCrypto/CommonHMAC.h>
 
