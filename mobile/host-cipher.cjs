@@ -37,3 +37,43 @@ exports.encrypt=(fn,fixed)=>cipher(false,fn,fixed);
 exports.decrypt=(fn,fixed)=>cipher(true,fn,fixed);
 exports.wrap=(fn,fixed)=>wrap(false,fn,fixed);
 exports.unwrap=(fn,fixed)=>wrap(true,fn,fixed);
+
+const finalizer=typeof FinalizationRegistry==='function'
+  ? new FinalizationRegistry(release=>release()) : undefined;
+exports.prepare=(fallback,fixed)=>async function(...args) {
+  const [profile,input]=fixed ? [fixed,...args] : args;
+  if (!host()?.hostCrypto || globalThis.crypto?.subtle || !['AES-128-GCM','AES-256-GCM'].includes(profile))
+    return fallback(...args);
+  const key=bytes(input).slice();
+  let handle;
+  try {
+    if (key.length!==(profile==='AES-128-GCM' ? 16 : 32)) throw new RangeError('Invalid AES key length');
+    const result=await call('prepareAES',profile,[key]);
+    if (!result) return await (fixed ? fallback(key) : fallback(profile,key));
+    [handle]=result;
+  } finally { key.fill(0); }
+  let users=0, closed=false;
+  const release=makeRelease(profile,handle);
+  async function use(op,profile,unused,nonce,data,aad) {
+    if (closed) throw new Error('AES-GCM key is closed');
+    users++;
+    try { return (await call(op+'Prepared',profile,[handle,nonce,data,aad]))[0]; }
+    finally { if (--users===0 && closed) release(); }
+  }
+  const prepared=Object.freeze({
+    encrypt:(data,aad)=>encryptWith(use,profile,handle,data,aad),
+    decrypt:(data,aad)=>decryptWith(use,profile,handle,data,aad),
+    decryptBuffer:async(data,aad)=>(await decryptWith(use,profile,handle,data,aad)).buffer,
+    close() {
+      if (closed) return;
+      closed=true;
+      finalizer?.unregister(prepared);
+      if (!users) release();
+    }
+  });
+  finalizer?.register(prepared,release,prepared);
+  return prepared;
+};
+function makeRelease(profile,handle) {
+  return ()=>{ call('releaseAES',profile,[handle]).catch(()=>{}); };
+}

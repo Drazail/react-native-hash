@@ -11,7 +11,19 @@ import java.security.NoSuchAlgorithmException;
 import javax.crypto.spec.SecretKeySpec;
 
 final class HostCrypto {
-    private HostCrypto() {}
+    private final java.util.Map<String,SecretKeySpec> keys = new java.util.HashMap<>();
+    private boolean closed;
+    synchronized void clear() { closed = true; keys.clear(); }
+
+    private synchronized byte[][] prepare(String profile, byte[][] v) {
+        if (v.length != 1 || !(profile.equals("AES-128-GCM") && v[0].length == 16 ||
+                profile.equals("AES-256-GCM") && v[0].length == 32))
+            throw new IllegalArgumentException("Invalid AES key");
+        if (closed || keys.size() >= 128) return null;
+        String id = java.util.UUID.randomUUID().toString();
+        keys.put(id, new SecretKeySpec(v[0], "AES"));
+        return new byte[][]{id.getBytes(java.nio.charset.StandardCharsets.US_ASCII)};
+    }
 
     private static Mac prf(String digest, byte[] key) throws GeneralSecurityException {
         String algorithm;
@@ -35,7 +47,20 @@ final class HostCrypto {
         return null;
     }
 
-    static byte[][] call(String op, String profile, byte[][] v) throws GeneralSecurityException {
+    byte[][] call(String op, String profile, byte[][] v) throws GeneralSecurityException {
+        if (op.startsWith("rsa")) return HostRsa.apply(op, v);
+        if (op.equals("prepareAES")) return prepare(profile,v);
+        SecretKeySpec prepared = null;
+        if (op.equals("releaseAES") || op.equals("decryptPrepared") || op.equals("encryptPrepared")) {
+            if (v.length < 1) throw new IllegalArgumentException("Missing key handle");
+            String id = new String(v[0],java.nio.charset.StandardCharsets.US_ASCII);
+            synchronized (this) {
+                if (op.equals("releaseAES")) { keys.remove(id); return new byte[0][]; }
+                prepared = keys.get(id);
+            }
+            if (prepared == null) throw new IllegalStateException("AES-GCM key is closed");
+            op = op.equals("decryptPrepared") ? "decrypt" : "encrypt";
+        }
         boolean open = op.equals("decrypt");
         if (open || op.equals("encrypt")) {
             if (v.length != 4 || v[1].length != 12) throw new IllegalArgumentException("Invalid AEAD inputs");
@@ -47,10 +72,10 @@ final class HostCrypto {
                 if (v[0].length != 32) throw new IllegalArgumentException("Invalid key length");
                 cipher.init(mode, new SecretKeySpec(v[0],"ChaCha20"), new IvParameterSpec(v[1]));
             } else if (profile.equals("AES-128-GCM") || profile.equals("AES-256-GCM")) {
-                if (v[0].length != (profile.equals("AES-128-GCM") ? 16 : 32))
+                if (prepared == null && v[0].length != (profile.equals("AES-128-GCM") ? 16 : 32))
                     throw new IllegalArgumentException("Invalid key length");
                 cipher = Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(mode, new SecretKeySpec(v[0],"AES"), new GCMParameterSpec(128,v[1]));
+                cipher.init(mode, prepared != null ? prepared : new SecretKeySpec(v[0],"AES"), new GCMParameterSpec(128,v[1]));
             } else return null;
             cipher.updateAAD(v[3]);
             return new byte[][]{cipher.doFinal(v[2])};
@@ -67,7 +92,10 @@ final class HostCrypto {
             cipher.init(op.equals("wrap") ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE, new SecretKeySpec(v[0],"AES"));
             return new byte[][]{cipher.doFinal(v[1])};
         }
-        return null;
+        try {
+            if (op.equals("hpkeSeal") || op.equals("hpkeOpen")) return HostHpke.apply(op,profile,v);
+            return HostCurves.apply(op,profile,v);
+        } catch (NoSuchAlgorithmException unavailable) { return null; }
     }
 
     static byte[] derive(String operation, String digest, byte[] key, byte[] salt, byte[] info,

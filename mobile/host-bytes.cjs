@@ -17,12 +17,20 @@ function digestGroup(messages,key,algorithm) {
 }
 
 // Preserve JS-only imports and the calling entry's own implementation on old builds.
+function expoDigest(input,profile) {
+  if (profile==='SHA-224' || !digests.has(profile) || !globalThis.expo?.modules?.ExpoCrypto) return;
+  let expo;
+  try { expo=require('expo-crypto'); } catch { return; }
+  if (typeof expo.digest==='function') return expo.digest(profile,bytes(input).slice()).then(result=>new Uint8Array(result));
+}
 function digest(fallback,algorithm) {
   return async function(message,...args) {
     const selected=algorithm ?? args[0];
     if (digests.has(selected)) {
       if (NativeModules.RNHash?.digestGroup)
         return decodeBytes((await digestGroup([message],null,selected))[0],'hex');
+      const expo=expoDigest(message,selected);
+      if (expo) return expo;
       const subtle=globalThis.crypto?.subtle;
       if (webHashes.has(selected) && subtle?.digest) {
         try { return new Uint8Array(await subtle.digest(selected,bytes(message))); }
@@ -105,4 +113,4 @@ function legacyHash(fallback) {
 function legacyMac(fallback) {
   return async (message,key,algorithm)=>require('./classic-host.cjs').mac(message,key,algorithm) ?? fallback(message,key,algorithm);
 }
-module.exports={legacyHash,legacyMac,digest,hmac,batch,verify,pbkdf2,hkdf,bytes};
+module.exports={expoDigest,legacyHash,legacyMac,digest,hmac,batch,verify,pbkdf2,hkdf,bytes};

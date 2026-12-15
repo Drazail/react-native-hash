@@ -18,6 +18,8 @@ add('host-bytes','pbkdf2','pbkdf2','pbkdf2');
 for (const [entry,profile] of Object.entries({'aes128-gcm':'AES-128-GCM','aes256-gcm':'AES-256-GCM','chacha20-poly1305':'ChaCha20-Poly1305',aead:undefined})) {
   for (const op of ['encrypt','decrypt']) add('host-cipher',entry,op,op,profile,false);
 }
+for (const [entry,profile] of [['aead',undefined],['aes128-gcm','AES-128-GCM'],['aes256-gcm','AES-256-GCM']])
+  add('host-cipher',entry,'prepareAesGcmKey','prepare',profile,false);
 for (const [entry,profile] of Object.entries({'aes-wrap':undefined,'aes-kw':'AES-KW','aes-kwp':'AES-KWP'})) {
   for (const [op,factory] of [['aesWrapKey','wrap'],['aesUnwrapKey','unwrap']])
     add('host-cipher',entry,op,factory,profile,entry==='aes-wrap');
@@ -39,6 +41,16 @@ const hpkeSuites={'hpke':undefined,
   'hpke-p-256-hkdf-sha256-aes-128-gcm':'P-256-HKDF-SHA256-AES-128-GCM'};
 for (const [entry,suite] of Object.entries(hpkeSuites))
   for (const op of ['hpkeSeal','hpkeOpen']) add('host-public',entry,op,'hpke',suite ? op+'/'+suite : op,entry==='hpke');
+for (const [entry,suite] of Object.entries(hpkeSuites))
+  for (const op of ['generateHpkeKeyPair','setupHpkeSender','setupHpkeRecipient'])
+    add('host-hpke',entry,op,'bind',suite ? op+'/'+suite : op,entry==='hpke');
+const rsaProfiles={'rsa-pss':undefined,ps256:'PS256',ps384:'PS384',ps512:'PS512'};
+for (const [entry,profile] of Object.entries(rsaProfiles))
+  for (const op of ['generateRsaKeyPair','rsaPssSign','rsaPssVerify'])
+    add('host-rsa',entry,op,'bind',profile ? op+'/'+profile : op,entry==='rsa-pss');
+add('host-rsa','rs256','rs256Verify','bind','rs256Verify');
+add('host-rsa','rsa-oaep-256','generateRsaKeyPair','bind','generateRsaKeyPair/RSA-OAEP-256',false);
+for (const op of ['rsaOaepEncrypt','rsaOaepDecrypt']) add('host-rsa','rsa-oaep-256',op,'bind',op);
 const core=[...operations.values()].flat().filter(op=>op.aggregate);
 for (const [name,factory] of Object.entries({JSHash:'legacyHash',JSHmac:'legacyMac',digestBytes:'digest',hmacBytes:'hmac',verifyHmac:'verify',JSHmacBatch:'batch'}))
   core.push({module:'host-bytes',name,factory});
@@ -87,7 +99,7 @@ exports.writeMobile=function(name,base,directory,write,namedHooks) {
     imports.push('export * from '+upstream+';');
     const bindings=operations.get(name)??[];
     for (const module of new Set(bindings.map(op=>op.module))) {
-      const relative=path.relative(path.dirname(base),path.resolve(directory,'../mobile',module+'.cjs')).split(path.sep).join('/');
+      const relative=path.relative(path.dirname(base),path.resolve(directory,'../mobile',module+(['host-rsa','host-hpke'].includes(module) ? '.js' : '.cjs'))).split(path.sep).join('/');
       imports.push('import '+module.replace(/-/g,'_')+' from '+from(relative)+';');
     }
     for (const {module,name:operation,factory,parameter} of bindings) {

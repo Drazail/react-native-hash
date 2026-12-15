@@ -105,6 +105,7 @@ typedef id (^FileWork)(NSError **);
 
 @implementation RnHash {
     NSOperationQueue *_workers;
+    NSMutableDictionary<NSData *, id> *_aesKeys;
     NSMutableDictionary<NSString *,NSOperation *> *_jobs;
 }
 
@@ -118,6 +119,7 @@ RCT_EXPORT_MODULE(RNHash)
         _workers=[NSOperationQueue new];
         _workers.maxConcurrentOperationCount=2;
         _jobs=[NSMutableDictionary new];
+        _aesKeys=[NSMutableDictionary new];
     }
     return self;
 }
@@ -161,8 +163,29 @@ RCT_EXPORT_METHOD(hostCrypto:(NSString *)operation profile:(NSString *)profile v
             if (!data) { *error = failure(@"Invalid byte input"); return nil; }
             [inputs addObject:data];
         }
-        NSDictionary *request = @{@"operation":operation, @"profile":profile, @"values":inputs};
+        NSMutableDictionary *request = [@{@"operation":operation, @"profile":profile, @"values":inputs} mutableCopy];
+        if ([operation isEqual:@"releaseAES"] || [operation isEqual:@"encryptPrepared"] || [operation isEqual:@"decryptPrepared"]) {
+            NSData *identifier = inputs.firstObject;
+            if (!identifier) { *error = failure(@"Missing prepared key"); return nil; }
+            @synchronized (self->_aesKeys) {
+                if ([operation isEqual:@"releaseAES"]) { [self->_aesKeys removeObjectForKey:identifier]; return @[]; }
+                id handle = self->_aesKeys[identifier];
+                if (!handle) { *error = failure(@"AES-GCM key is closed"); return nil; }
+                request[@"handle"] = handle;
+            }
+            request[@"operation"] = [operation isEqual:@"encryptPrepared"] ? @"encrypt" : @"decrypt";
+        }
         NSDictionary *result = CFBridgingRelease(rnh_crypto_call((__bridge const void *)request));
+        if (result[@"handle"]) {
+            uuid_t idBytes;
+            [[NSUUID UUID] getUUIDBytes:idBytes];
+            NSData *identifier = [NSData dataWithBytes:idBytes length:sizeof(idBytes)];
+            @synchronized (self->_aesKeys) {
+                if (self->_aesKeys.count >= 128) return [NSNull null];
+                self->_aesKeys[identifier] = result[@"handle"];
+            }
+            return @[[identifier base64EncodedStringWithOptions:0]];
+        }
         if (result[@"unsupported"]) return [NSNull null];
         if (result[@"error"]) { *error = failure(result[@"error"]); return nil; }
         NSMutableArray *output = [NSMutableArray new];

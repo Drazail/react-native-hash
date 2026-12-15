@@ -25,6 +25,7 @@ const server = createServer((request, response) => {
         throw new Error(result.error || 'Simulator smoke check failed');
       }
       console.log('Packed-library smoke checks passed.');
+      if (result.metrics) console.log('Benchmark samples '+JSON.stringify(result.metrics));
       if (process.env.RNH_METRICS) require('node:fs').writeFileSync(process.env.RNH_METRICS,JSON.stringify(result.metrics));
       response.writeHead(204).end();
     } catch (error) {

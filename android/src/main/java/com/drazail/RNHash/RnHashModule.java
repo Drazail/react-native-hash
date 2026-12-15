@@ -37,6 +37,7 @@ import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileIsDirectory
 import static com.drazail.RNHash.Utils.RejectionExceptions.rejectFileNotFound;
 
 public class RnHashModule extends ReactContextBaseJavaModule {
+    private final HostCrypto crypto = new HostCrypto();
     private final java.util.concurrent.ExecutorService fileWorkers = java.util.concurrent.Executors.newFixedThreadPool(2);
     private static final class FileJob {
         final CancellationSignal opening = new CancellationSignal();
@@ -89,6 +90,7 @@ public class RnHashModule extends ReactContextBaseJavaModule {
 
     @Override public void invalidate() {
         for (FileJob job : jobs.values()) job.cancel();
+        crypto.clear();
         fileWorkers.shutdown();
         super.invalidate();
     }
@@ -117,7 +119,7 @@ public class RnHashModule extends ReactContextBaseJavaModule {
             byte[][] input = new byte[values.size()][], output = null;
             try {
                 for (int i=0; i<input.length; i++) input[i]=Base64.decode(values.getString(i),Base64.DEFAULT);
-                output = HostCrypto.call(operation, profile, input);
+                output = crypto.call(operation, profile, input);
                 if (output == null) { promise.resolve(null); return; }
                 com.facebook.react.bridge.WritableArray result = Arguments.createArray();
                 for (byte[] bytes : output) result.pushString(Base64.encodeToString(bytes,Base64.NO_WRAP));

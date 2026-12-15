@@ -80,7 +80,9 @@ exports.hmacFile=api.hmacFile;
 exports.verifyFileHmac=api.verifyFileHmac;
 exports.hashString=async (text,algorithm)=>{
   validate(algorithm);
-  return encodeBytes(await digestStream([decodeBytes(text,'utf8')],algorithm),'hex');
+  const input=decodeBytes(text,'utf8');
+  const digest=require('./host-bytes.cjs').expoDigest(input,algorithm);
+  return encodeBytes(await (digest ?? digestStream([input],algorithm)),'hex');
 };
 exports.generateHmac=async (text,key,algorithm)=>
   encodeBytes(await hmacBytes(decodeBytes(text,'utf8'),decodeBytes(key,'utf8'),algorithm),'hex');

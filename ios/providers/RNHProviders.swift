@@ -6,14 +6,18 @@ private func secretBytes(_ key: SymmetricKey) -> Data { key.withUnsafeBytes { Da
 private func sharedBytes(_ secret: SharedSecret) -> Data { secret.withUnsafeBytes { Data($0) } }
 
 // Dispatch takes owned native buffers; the Objective-C bridge handles transport and queues.
-private func perform(_ op: String, _ profile: String, _ values: [Data]) throws -> [Data] {
+private final class PreparedAES: NSObject {
+    let key: SymmetricKey
+    init(_ data: Data) { key = SymmetricKey(data: data) }
+}
+private func perform(_ op: String, _ profile: String, _ values: [Data], _ prepared: PreparedAES?) throws -> [Data] {
     func requireCount(_ count: Int) throws {
         guard values.count == count else { throw ProviderError.invalidRequest }
     }
     switch op {
     case "encrypt", "decrypt":
         try requireCount(4)
-        let key = SymmetricKey(data: values[0]), iv = values[1], input = values[2], aad = values[3]
+        let key = prepared?.key ?? SymmetricKey(data: values[0]), iv = values[1], input = values[2], aad = values[3]
         let open = op == "decrypt"
         guard iv.count == 12, !open || input.count >= 16 else { throw ProviderError.invalidRequest }
         switch profile {
@@ -43,6 +47,8 @@ private func perform(_ op: String, _ profile: String, _ values: [Data]) throws -
         let kek = SymmetricKey(data: values[0])
         if op == "wrap" { return [try AES.KeyWrap.wrap(SymmetricKey(data: values[1]), using: kek)] }
         return [secretBytes(try AES.KeyWrap.unwrap(values[1], using: kek))]
+    case "rsaGenerate", "rsaPublic": return try rsaOperation(op, values)
+    case "rsaPrivate": throw ProviderError.unsupported
     case "hpkeSeal", "hpkeOpen":
         try requireCount(4)
         if #available(iOS 17.0, macOS 14.0, *) { return [try hpke(op, profile, values)] }
@@ -78,7 +84,13 @@ public func cryptoCall(_ raw: UnsafeRawPointer) -> UnsafeMutableRawPointer {
     do {
         guard let op = request["operation"] as? String, let profile = request["profile"] as? String,
               let values = request["values"] as? [Data] else { throw ProviderError.invalidRequest }
-        response = ["values": try perform(op, profile, values)]
+        if op == "prepareAES" {
+            guard values.count == 1, (profile == "AES-128-GCM" && values[0].count == 16) ||
+                  (profile == "AES-256-GCM" && values[0].count == 32) else { throw ProviderError.invalidRequest }
+            response = ["handle": PreparedAES(values[0])]
+        } else {
+            response = ["values": try perform(op, profile, values, request["handle"] as? PreparedAES)]
+        }
     } catch ProviderError.unsupported { response = ["unsupported": true] }
     catch { response = ["error": "Invalid input or cryptographic operation failed"] }
     return Unmanaged.passRetained(response).toOpaque()

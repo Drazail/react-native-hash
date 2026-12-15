@@ -194,6 +194,38 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   const wrapKey=new Uint8Array(32), raw=new Uint8Array(16);
   const wrapped=await accelerated.aesWrapKey('AES-KW',wrapKey,raw);
   check(encodeBytes(wrapped,'hex')===encodeBytes(await portable.aesWrapKey('AES-KW',wrapKey,raw),'hex'),'AES-KW');
+  for (const suite of ['X25519-HKDF-SHA256-AES-128-GCM','P-256-HKDF-SHA256-AES-128-GCM','X25519-HKDF-SHA256-ChaCha20Poly1305']) {
+    const pair=await accelerated.generateHpkeKeyPair(suite);
+    const packet=await accelerated.hpkeSeal(suite,pair.publicKey,bytes,info,salt);
+    check(encodeBytes(await portable.hpkeOpen(suite,pair.privateKey,packet,info,salt),'hex')==='616263',suite+' portable open');
+    const reference=await portable.hpkeSeal(suite,pair.publicKey,bytes,info,salt);
+    check(encodeBytes(await accelerated.hpkeOpen(suite,pair.privateKey,reference,info,salt),'hex')==='616263',suite+' mobile open');
+    const sender=await accelerated.setupHpkeSender(suite,pair.publicKey,info);
+    const receiver=await portable.setupHpkeRecipient(suite,pair.privateKey,sender.enc,info);
+    try {
+      for (let i=0;i<2;i++) {
+        const sealed=await sender.seal(bytes,info);
+        check(encodeBytes(await receiver.open(sealed,info),'hex')==='616263',suite+' sequence');
+      }
+      check(encodeBytes(await sender.exportSecret(info,32),'hex')===encodeBytes(await receiver.exportSecret(info,32),'hex'),suite+' exporter');
+    } finally { sender.close(); receiver.close(); }
+  }
+  const prepared=await mobileAead.prepareAesGcmKey('AES-128-GCM',raw);
+  const encrypted=await prepared.encrypt(bytes,info);
+  const opening=prepared.decryptBuffer(encrypted,info);
+  prepared.close();
+  check(encodeBytes(await opening,'hex')==='616263','Prepared AES in flight');
+  await checkRejected(prepared.decrypt(encrypted,info),'Closed AES key');
+  if (RNHash?.hostCrypto) {
+    const rsa=await accelerated.generateRsaKeyPair('PS384',2048);
+    const signature=await accelerated.rsaPssSign(rsa.privateKey,bytes,'PS384');
+    check(await portable.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS portable verify');
+    check(await accelerated.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS mobile verify');
+    const enc={...rsa.publicKey,alg:'RSA-OAEP-256'},dec={...rsa.privateKey,alg:'RSA-OAEP-256'};
+    const packet=await portable.rsaOaepEncrypt(enc,bytes,info);
+    check(encodeBytes(await accelerated.rsaOaepDecrypt(dec,packet,info),'hex')==='616263','RSA-OAEP label');
+    await checkRejected(accelerated.rsaOaepDecrypt(dec,packet,salt),'Wrong OAEP label');
+  }
   await fileFixture(root);
   if (expectNativeAndroid || (Platform.OS === 'ios' && RNHash)) {
     check(typeof RNHash?.hashFile === 'function', 'Native module was not autolinked');
@@ -203,6 +235,20 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   } else if (Platform.OS === 'android') {
     check(RNHash == null, 'Expo Go unexpectedly loaded the native module');
   }
+  const samples={};
+  for (const size of [256,65536]) {
+    const input=new Uint8Array(size);
+    const times={portable:[],mobile:[]};
+    for (let round=0;round<5;round++) {
+      for (const engine of (round%2 ? ['mobile','portable'] : ['portable','mobile'])) {
+        const start=performance.now();
+        for (let i=0;i<5;i++) await (engine==='mobile' ? accelerated : portable).digestBytes(input,'SHA-256');
+        if (round) times[engine].push((performance.now()-start)/5);
+      }
+    }
+    samples['sha256-'+size]=times;
+  }
+  return {platform:Platform.OS,version:Platform.Version,linked:Boolean(RNHash?.digestGroup),milliseconds:samples};
 }
 
 export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android', installEntropy, fileFixture}) {
@@ -214,7 +260,7 @@ export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android
       timer = setTimeout(() => reject(new Error('Package call did not complete')), 60000);
     });
     Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture), deadline]).then(
-      () => ({ok: true}),
+      metrics => ({ok: true, metrics}),
       error => ({ok: false, error: String(error)}),
     ).then(async result => {
       clearTimeout(timer);

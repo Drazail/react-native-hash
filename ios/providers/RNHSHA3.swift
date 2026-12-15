@@ -6,11 +6,11 @@ import Foundation
     func result() -> NSData
 }
 private final class Incremental<H: HashFunction>: NSObject, RNHHashUpdates {
-    private var hash = H()
+    private var state = H()
     func absorb(_ bytes: NSData) {
-        hash.update(bufferPointer: UnsafeRawBufferPointer(start: bytes.bytes, count: bytes.length))
+        state.update(bufferPointer: UnsafeRawBufferPointer(start: bytes.bytes, count: bytes.length))
     }
-    func result() -> NSData { Data(hash.finalize()) as NSData }
+    func result() -> NSData { Data(state.finalize()) as NSData }
 }
 
 @_cdecl("rnh_sha3_create")
