@@ -74,7 +74,8 @@ function verify(fallback) {
     const input=bytes(tag);
     const expected=input.length<=64 ? input.slice() : null;
     const actual=linked ? decodeBytes((await digestGroup([message],key,algorithm))[0],'hex') :
-      await webMac(algorithm,message,key,(m,k)=>require('react-hash/core').hmacBytes(m,k,algorithm));
+      await webMac(algorithm,message,key,(m,k)=>fallback(m,k,algorithm,expected ?? input));
+    if (typeof actual==='boolean') return actual;
     if (!expected || actual.length!==expected.length) return false;
     let mismatch=0;
     for (let i=0;i<actual.length;i++) mismatch |= actual[i]^expected[i];

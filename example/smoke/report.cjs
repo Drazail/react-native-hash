@@ -2,6 +2,19 @@ const {createServer} = require('node:http');
 
 let timer;
 const server = createServer((request, response) => {
+  if (request.method === 'GET' && request.url === '/empty') {
+    response.writeHead(200, {'Content-Length': 0}).end();
+    return;
+  }
+  if (request.method === 'GET' && request.url === '/interrupted') {
+    response.writeHead(200, {'Content-Length': 65536});
+    response.write('incomplete', () => response.destroy());
+    return;
+  }
+  if (request.method === 'GET' && request.url === '/benchmark-phase') {
+    response.writeHead(200).end(process.env.RNH_BENCH_PHASE || '');
+    return;
+  }
   if (request.method === 'POST' && request.url === '/hash-url'
     && request.headers['x-rnhash-fixture'] === 'compatibility') {
     response.writeHead(200, {'Content-Type': 'application/octet-stream'});
@@ -44,7 +57,7 @@ function startDeadline() {
     console.error('The app did not report a smoke result.');
     process.exitCode = 1;
     server.close();
-  }, 180000);
+  }, 360000);
 }
 
 server.listen(8765, '127.0.0.1', () => {

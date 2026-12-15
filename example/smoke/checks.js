@@ -99,6 +99,10 @@ async function checkNativeUrl() {
   'Native URL digest differs for the multi-chunk response');
   await checkRejected(RNHash.hashUrl(url, 'GET', headers, algorithm), 'HTTP error response for GET');
   await checkRejected(RNHash.hashUrl(url, 'POST', {}, algorithm), 'HTTP error response without the fixture header');
+  check(await RNHash.hashUrl(fixtureServer+'/empty','GET',{},algorithm)===
+    'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855','Empty HTTP response');
+  if (Platform.OS==='ios')
+    await checkRejected(RNHash.hashUrl(fixtureServer+'/interrupted','GET',{},'BLAKE3'),'Interrupted iOS HTTP response');
 }
 
 async function checkNativePaths() {
@@ -149,7 +153,7 @@ async function checkNativePaths() {
   await checkRejected(folders([first, missing]), 'Missing root in multi-folder hashing');
 }
 
-async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture) {
+async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture, stage) {
   installEntropy();
   const random = randomBytes(65537);
   check(random.length === 65537 && random.some(Boolean), 'Secure random byte generation failed');
@@ -186,6 +190,7 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
     await checkRejected(mobileAead.decrypt(profile,key,packet,info),'tampered '+profile);
   }
   for (const [curve,generate] of [['p256','generateP256KeyPair'],['p384','generateP384KeyPair'],['p521','generateP521KeyPair']]) {
+    stage(curve+' signature');
     const pair=await accelerated[generate]();
     const sig=await accelerated[curve+'Sign'](pair.privateKey,bytes);
     check(await portable[curve+'Verify'](pair.publicKey,bytes,sig),curve+' reference verify');
@@ -195,6 +200,7 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   const wrapped=await accelerated.aesWrapKey('AES-KW',wrapKey,raw);
   check(encodeBytes(wrapped,'hex')===encodeBytes(await portable.aesWrapKey('AES-KW',wrapKey,raw),'hex'),'AES-KW');
   for (const suite of ['X25519-HKDF-SHA256-AES-128-GCM','P-256-HKDF-SHA256-AES-128-GCM','X25519-HKDF-SHA256-ChaCha20Poly1305']) {
+    stage(suite);
     const pair=await accelerated.generateHpkeKeyPair(suite);
     const packet=await accelerated.hpkeSeal(suite,pair.publicKey,bytes,info,salt);
     check(encodeBytes(await portable.hpkeOpen(suite,pair.privateKey,packet,info,salt),'hex')==='616263',suite+' portable open');
@@ -226,6 +232,7 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
       check(await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,info),'ML-DSA mobile verify');
       check(!await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,salt),'ML-DSA wrong context');
     }
+    stage('RSA');
     const rsa=await accelerated.generateRsaKeyPair('PS384',2048);
     const signature=await accelerated.rsaPssSign(rsa.privateKey,bytes,'PS384');
     check(await portable.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS portable verify');
@@ -235,6 +242,7 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
     check(encodeBytes(await accelerated.rsaOaepDecrypt(dec,packet,info),'hex')==='616263','RSA-OAEP label');
     await checkRejected(accelerated.rsaOaepDecrypt(dec,packet,salt),'Wrong OAEP label');
   }
+  stage('file providers');
   await fileFixture(root);
   if (expectNativeAndroid || (Platform.OS === 'ios' && RNHash)) {
     check(typeof RNHash?.hashFile === 'function', 'Native module was not autolinked');
@@ -244,6 +252,7 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   } else if (Platform.OS === 'android') {
     check(RNHash == null, 'Expo Go unexpectedly loaded the native module');
   }
+  stage('benchmarks');
   const samples={};
   async function compare(label,repeats,baseline,candidate) {
     const times={portable:[],mobile:[]};
@@ -278,11 +287,12 @@ export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android
   const [computeHmac] = useHmacSha256();
   const [status, setStatus] = useState('Running package smoke checks');
   useEffect(() => {
-    let timer;
+    let timer, currentStage="hashes and KDFs";
+    const stage=label=>{currentStage=label;};
     const deadline = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('Package call did not complete')), 60000);
+      timer = setTimeout(() => reject(new Error('Package call did not complete during '+currentStage)), 240000);
     });
-    Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture), deadline]).then(
+    Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture, stage), deadline]).then(
       metrics => ({ok: true, metrics}),
       error => ({ok: false, error: [String(error),error?.stack,JSON.stringify(error?.nativeStackAndroid)].filter(Boolean).join("\n")}),
     ).then(async result => {

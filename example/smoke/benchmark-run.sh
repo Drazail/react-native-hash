@@ -9,7 +9,7 @@ done
 
 run_app() {
   local version=$1 phase=$2 package="com.example.$1"
-  RNH_METRICS="$work/results/$version-$phase.json" node example/smoke/report.cjs &
+  RNH_BENCH_PHASE="$phase" RNH_METRICS="$work/results/$version-$phase.json" node example/smoke/report.cjs &
   reporter=$!
   trap 'kill "$reporter" 2>/dev/null || true' EXIT
   for ((attempt=0;attempt<40;attempt++)); do
@@ -33,6 +33,7 @@ run_app candidate second
 run_app baseline second
 run_app baseline memory
 run_app candidate memory
+run_app candidate folders
 node - "$work/results" <<'NODE'
 const fs=require('node:fs'),crypto=require('node:crypto'),dir=process.argv[2];
 const expected=crypto.createHash('sha256'),block=Buffer.alloc(1048576);
