@@ -284,7 +284,7 @@ export default function SmokeApp({expectNativeAndroid = Platform.OS === 'android
     });
     Promise.race([exercisePackage(expectNativeAndroid, computeHmac, installEntropy, fileFixture), deadline]).then(
       metrics => ({ok: true, metrics}),
-      error => ({ok: false, error: String(error)}),
+      error => ({ok: false, error: [String(error),error?.stack,JSON.stringify(error?.nativeStackAndroid)].filter(Boolean).join("\n")}),
     ).then(async result => {
       clearTimeout(timer);
       setStatus(result.ok ? 'Package smoke passed' : result.error);

@@ -23,7 +23,7 @@ final class HostRsa {
             if (v.length!=1 || v[0].length!=2) throw new IllegalArgumentException("Invalid RSA width");
             int bits=((v[0][0]&255)<<8) | (v[0][1]&255);
             if (bits!=2048 && bits!=3072 && bits!=4096) throw new IllegalArgumentException("Invalid RSA width");
-            KeyPairGenerator gen=KeyPairGenerator.getInstance("RSA");
+            KeyPairGenerator gen=KeyPairGenerator.getInstance("RSA",HostCurves.software("KeyPairGenerator","RSA"));
             gen.initialize(new java.security.spec.RSAKeyGenParameterSpec(bits,E));
             RSAPrivateCrtKey k=(RSAPrivateCrtKey)gen.generateKeyPair().getPrivate();
             return new byte[][]{unsigned(k.getModulus()),unsigned(k.getPrivateExponent()),unsigned(k.getPrimeP()),

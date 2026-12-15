@@ -109,3 +109,27 @@ test('Web Crypto signs binary views with an empty HMAC key and rejects a changed
   expect(await core.verifyHmac(data,key,'HmacSHA256',expected)).toBe(false);
   expect(sign).toHaveBeenCalledTimes(3);
 });
+
+test('mobile HPKE contexts exchange successive packets and exporter bytes with the portable engine',async()=>{
+  const suite='X25519-HKDF-SHA256-AES-128-GCM';
+  const reference=require('react-hash/hpke-x25519-hkdf-sha256-aes-128-gcm');
+  const peer=await reference.generateHpkeKeyPair();
+  const {createCipheriv}=require('node:crypto');
+  NativeModules.RNHash={hostCrypto:jest.fn(async(op,profile,values)=>{
+    if (op!=='encrypt') return null;
+    const [key,iv,data,aad]=values.map(b64);
+    const aes=createCipheriv('aes-128-gcm',key,iv);
+    aes.setAAD(aad);
+    return [Buffer.concat([aes.update(data),aes.final(),aes.getAuthTag()]).toString('base64')];
+  })};
+  const info=Uint8Array.of(1),aad=Uint8Array.of(2),msg=Uint8Array.of(0,255);
+  const sender=await core.setupHpkeSender(suite,peer.publicKey,info);
+  const receiver=await reference.setupHpkeRecipient(peer.privateKey,sender.enc,info);
+  try {
+    const packets=await Promise.all([sender.seal(msg,aad),sender.seal(msg,aad)]);
+    expect(packets[0]).not.toEqual(packets[1]);
+    for (const packet of packets) expect(Array.from(await receiver.open(packet,aad))).toEqual([0,255]);
+    expect(Array.from(await sender.exportSecret(aad,32))).toEqual(Array.from(await receiver.exportSecret(aad,32)));
+  } finally { sender.close(); receiver.close(); }
+  await expect(sender.seal(msg,aad)).rejects.toThrow('closed');
+});

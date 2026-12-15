@@ -17,6 +17,15 @@ import java.util.Arrays;
 import javax.crypto.KeyAgreement;
 
 final class HostCurves {
+    // The public contract exports private bytes. AndroidKeyStore only provides
+    // persistent, non-exportable keys and needs an alias to initialize a pair.
+    static java.security.Provider software(String service,String algorithm) throws java.security.NoSuchAlgorithmException {
+        for (java.security.Provider provider : java.security.Security.getProviders()) {
+            if (!provider.getName().startsWith("AndroidKeyStore") && provider.getService(service,algorithm)!=null)
+                return provider;
+        }
+        throw new java.security.NoSuchAlgorithmException(service+" "+algorithm);
+    }
     private static byte[] fixed(BigInteger integer,int width) {
         byte[] input=integer.toByteArray(), out=new byte[width];
         int count=Math.min(width,input.length);
@@ -55,9 +64,10 @@ final class HostCurves {
         System.arraycopy(raw,0,der,prefix.length,32);
         try {
             KeyFactory f;
-            try { f=KeyFactory.getInstance(profile); }
+            try { f=KeyFactory.getInstance(profile,software("KeyFactory",profile)); }
             catch (java.security.NoSuchAlgorithmException alias) {
-                f=KeyFactory.getInstance(profile.equals("X25519") ? "XDH" : "EdDSA");
+                String name=profile.equals("X25519") ? "XDH" : "EdDSA";
+                f=KeyFactory.getInstance(name,software("KeyFactory",name));
             }
             return secret ? f.generatePrivate(new PKCS8EncodedKeySpec(der)) : f.generatePublic(new X509EncodedKeySpec(der));
         } finally { Arrays.fill(der,(byte)0); }
@@ -65,7 +75,7 @@ final class HostCurves {
 
     static byte[][] apply(String op,String profile,byte[][] v) throws GeneralSecurityException {
         if ((profile.equals("Ed25519") || profile.equals("X25519")) && op.equals("generate")) {
-            KeyPair pair=KeyPairGenerator.getInstance(profile).generateKeyPair();
+            KeyPair pair=KeyPairGenerator.getInstance(profile,software("KeyPairGenerator",profile)).generateKeyPair();
             byte[] pk=pair.getPublic().getEncoded(), sk=pair.getPrivate().getEncoded();
             try {
                 // Canonical RFC 8410 encodings have a 32-byte BIT STRING and
@@ -76,7 +86,7 @@ final class HostCurves {
             } finally { if (sk!=null) Arrays.fill(sk,(byte)0); }
         }
         if (profile.equals("Ed25519") && op.equals("sign") && v.length==2) {
-            Signature signer=Signature.getInstance("Ed25519");
+            Signature signer=Signature.getInstance("Ed25519",software("Signature","Ed25519"));
             signer.initSign((PrivateKey)key25519(profile,v[0],true));
             signer.update(v[1]);
             return new byte[][]{signer.sign()};
@@ -84,7 +94,7 @@ final class HostCurves {
         if (profile.equals("X25519") && (op.equals("agree") || op.equals("public"))) {
             byte[] base=new byte[32]; base[0]=9;
             byte[] peer=op.equals("public") ? base : v[1];
-            KeyAgreement ka=KeyAgreement.getInstance("XDH");
+            KeyAgreement ka=KeyAgreement.getInstance("XDH",software("KeyAgreement","XDH"));
             ka.init(key25519(profile,v[0],true));
             ka.doPhase(key25519(profile,peer,false),true);
             byte[] shared=ka.generateSecret();
@@ -96,7 +106,7 @@ final class HostCurves {
         ECParameterSpec params=parameters(profile);
         int width=(params.getOrder().bitLength()+7)/8;
         if (op.equals("generate")) {
-            KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");
+            KeyPairGenerator gen=KeyPairGenerator.getInstance("EC",software("KeyPairGenerator","EC"));
             gen.initialize(new ECGenParameterSpec(width==32 ? "secp256r1" : width==48 ? "secp384r1" : "secp521r1"));
             KeyPair pair=gen.generateKeyPair();
             ECPoint point=((ECPublicKey)pair.getPublic()).getW();
