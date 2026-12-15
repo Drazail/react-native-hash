@@ -1,18 +1,33 @@
 import {createHash,createHmac,hkdfSync,pbkdf2Sync} from 'node:crypto';
-import {NativeModules} from 'react-native';
+import {NativeModules,Platform} from 'react-native';
 import * as core from 'react-native-hash/core';
 import {pbkdf2 as fixedPbkdf2} from 'react-native-hash/pbkdf2-sha384';
 import {sha256} from 'react-native-hash/sha256';
 import {hmacSha256} from 'react-native-hash/hmac-sha256';
 
-jest.mock('react-native',()=>({NativeModules:{}}));
+jest.mock('react-native',()=>({NativeModules:{},Platform:{OS:'ios'}}));
 const originalCrypto=Object.getOwnPropertyDescriptor(globalThis,'crypto');
 afterEach(()=>{
   delete NativeModules.RNHash;
+  Platform.OS='ios';
   if (originalCrypto) Object.defineProperty(globalThis,'crypto',originalCrypto);
   else delete globalThis.crypto;
 });
 const b64=s=>Buffer.from(s,'base64');
+test('Android single-message SHA-256 avoids base64 bridge overhead while batches still use one call',async()=>{
+  Platform.OS='android';
+  Object.defineProperty(globalThis,'crypto',{configurable:true,value:undefined});
+  const group=jest.fn(async()=>['tag']);
+  NativeModules.RNHash={digestGroup:group};
+  const data=Uint8Array.of(0,255), key=new Uint8Array(0);
+  expect(Buffer.from(await sha256(data))).toEqual(createHash('sha256').update(data).digest());
+  const tag=await hmacSha256(data,key);
+  expect(Buffer.from(tag)).toEqual(createHmac('sha256',key).update(data).digest());
+  expect(await core.verifyHmac(data,key,'HmacSHA256',tag)).toBe(true);
+  expect(group).not.toHaveBeenCalled();
+  expect(await core.JSHmacBatch(['abc'],'key','HmacSHA256')).toEqual(['tag']);
+  expect(group).toHaveBeenCalledTimes(1);
+});
 test('mobile byte entries share a binary-safe provider and preserve hook-facing results',async()=>{
   const digestGroup=jest.fn(async (messages,key,profile)=>messages.map(s=>
     (key===null ? createHash('sha256') : createHmac('sha256',b64(key))).update(b64(s)).digest('hex')));

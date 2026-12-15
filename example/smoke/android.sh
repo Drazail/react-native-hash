@@ -38,6 +38,13 @@ if [[ "$mode" == expo-go ]]; then
   adb install -r "$3"
 else
   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+  if [[ "$mode" == react-native ]]; then
+    # Metro is already forwarded through adb. Use loopback instead of the
+    # emulator LAN alias so target SDK 37 does not require a LAN permission.
+    adb shell run-as com.example mkdir -p shared_prefs
+    echo '<map><string name="debug_http_host">127.0.0.1:8081</string></map>' |
+      adb shell -T run-as com.example tee shared_prefs/com.example_preferences.xml >/dev/null
+  fi
   adb shell run-as com.example mkdir -p files/rn-hash-smoke/first files/rn-hash-smoke/second files/rn-hash-smoke/empty files/rn-hash-smoke/details
   python3 -c 'import sys; sys.stdout.buffer.write(b"a"*131075)' | adb shell -T run-as com.example tee files/rn-hash-smoke/details/sample-π.txt >/dev/null
   adb shell run-as com.example touch files/rn-hash-smoke/details/zero.dat

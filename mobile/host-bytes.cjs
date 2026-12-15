@@ -1,5 +1,5 @@
 const {encodeBytes,decodeBytes}=require('react-hash/codecs');
-const {NativeModules}=require('react-native');
+const {NativeModules,Platform}=require('react-native');
 const digests=new Set(['MD5','SHA-1','SHA-224','SHA-256','SHA-384','SHA-512']);
 const macs=new Set(['HmacMD5','HmacSHA1','HmacSHA224','HmacSHA256','HmacSHA384','HmacSHA512']);
 const webHashes=new Set(['SHA-1','SHA-256','SHA-384','SHA-512']);
@@ -11,7 +11,17 @@ function bytes(input) {
   return new Uint8Array(input);
 }
 
-function base64(input) { return encodeBytes(input,'base64'); }
+function base64(input) {
+  const value=bytes(input);
+  return typeof value.toBase64==='function' ? value.toBase64() : encodeBytes(value,'base64');
+}
+function singleMessageBridge(profile) {
+  // Paired 256 B and 64 KiB measurements include serialization. Batches
+  // and streams amortize this cost and keep their own dispatch.
+  if (profile==='HmacSHA256' && (Platform?.OS==='android' || Platform?.OS==='ios')) return false;
+  if (profile==='SHA-256' && Platform?.OS==='android') return false;
+  return Boolean(NativeModules.RNHash?.digestGroup);
+}
 function digestGroup(messages,key,algorithm) {
   return NativeModules.RNHash.digestGroup(messages.map(base64),key===null ? null : base64(key),algorithm);
 }
@@ -27,10 +37,10 @@ function digest(fallback,algorithm) {
   return async function(message,...args) {
     const selected=algorithm ?? args[0];
     if (digests.has(selected)) {
-      if (NativeModules.RNHash?.digestGroup)
-        return decodeBytes((await digestGroup([message],null,selected))[0],'hex');
       const expo=expoDigest(message,selected);
       if (expo) return expo;
+      if (singleMessageBridge(selected))
+        return decodeBytes((await digestGroup([message],null,selected))[0],'hex');
       const subtle=globalThis.crypto?.subtle;
       if (webHashes.has(selected) && subtle?.digest) {
         try { return new Uint8Array(await subtle.digest(selected,bytes(message))); }
@@ -60,7 +70,7 @@ async function webMac(profile,message,key,fallback) {
 function hmac(fallback,algorithm) {
   return async function(message,key,...args) {
     const selected=algorithm ?? args[0];
-    if (macs.has(selected) && NativeModules.RNHash?.digestGroup)
+    if (macs.has(selected) && singleMessageBridge(selected))
       return decodeBytes((await digestGroup([message],key,selected))[0],'hex');
     if (hasWebMac(selected))
       return webMac(selected,message,key,(m,k)=>fallback(m,k,...args));
@@ -69,7 +79,7 @@ function hmac(fallback,algorithm) {
 }
 function verify(fallback) {
   return async function(message,key,algorithm,tag) {
-    const linked=NativeModules.RNHash?.digestGroup;
+    const linked=singleMessageBridge(algorithm);
     if (!macs.has(algorithm) || (!linked && !hasWebMac(algorithm))) return fallback(message,key,algorithm,tag);
     const input=bytes(tag);
     const expected=input.length<=64 ? input.slice() : null;
