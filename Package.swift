@@ -19,7 +19,7 @@ let package = Package(
             ],
             path: "ios",
             exclude: ["engine/LICENSE", "engine/checksums.json", "engine/SOURCE"],
-            sources: ["RnHash.m", "engine/react_hash.c"],
+            sources: ["RnHash.m", "RNHDigest.m", "engine/react_hash.c"],
             publicHeadersPath: ".",
             linkerSettings: [.linkedFramework("Security")]
         ),

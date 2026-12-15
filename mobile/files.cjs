@@ -92,10 +92,19 @@ function fileAPI(host) {
     do {
       const results=Object.create(null);
       const end=Math.min(files.length,index+limit);
-      for (;index<end;index++) {
+      while (index<end) {
         check(signal);
         const [uri,root]=files[index];
-        results[uri]=await host.hash(uri,root,algorithm,options);
+        if (host.hashGroup && !signal && (options.outputLength ?? 0)<=65536 && index+1<end && files[index+1][1]===root) {
+          const paths=[uri];
+          index++;
+          while (index<end && paths.length<32 && files[index][1]===root) paths.push(files[index++][0]);
+          const digests=await host.hashGroup(paths,root,algorithm,options);
+          for (let i=0;i<paths.length;i++) results[paths[i]]=digests[i];
+        } else {
+          results[uri]=await host.hash(uri,root,algorithm,options);
+          index++;
+        }
       }
       check(signal);
       const batch={FilesCount:files.length,batchNumber:batchNumber++,isFinalBatch:index===files.length,results};

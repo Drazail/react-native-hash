@@ -11,6 +11,7 @@ function describe(item,uri) {
   const directory=item instanceof Directory;
   return {uri,name:item.name,identity:item.uri,directory,size:directory ? 0 : item.size};
 }
+const fileDigests=new Set(['MD5','SHA-1','SHA-256','SHA-384','SHA-512']);
 let nextCopy=0;
 function privateCacheDirectory() {
   for (;;) {
@@ -59,6 +60,11 @@ const api=fileAPI({
       path.startsWith('/') ? path.replace(/\/$/,'')+'/'+item.name : item.uri));
   },
   async hash(path,root,algorithm,options,key) {
+    if (!key && !options.signal && fileDigests.has(algorithm) &&
+        (path.startsWith('/') || path.startsWith('file://'))) {
+      const file=new File(fileUri(path));
+      if (typeof file.digest==='function') return file.digest(algorithm);
+    }
     const chunks=readFile(path,options.signal);
     // Await an in-flight bounded read so the file handle closes before rejection.
     const digestOptions={outputLength:options.outputLength};

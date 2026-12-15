@@ -97,3 +97,36 @@ test('plain classic files use the 4.x reader and scoped operations keep their pr
   expect(profile).toHaveBeenCalledTimes(2);
   expect(profile.mock.calls[1].slice(0,5)).toEqual(['/single','/single','SHAKE128',13,null]);
 });
+
+test('Expo native file digest preserves errors, and cancellable reads stay interruptible',async()=>{
+  const digest=jest.fn().mockResolvedValueOnce('abc').mockRejectedValueOnce(Error('access denied'));
+  const readBytes=jest.fn().mockResolvedValue(new Uint8Array(0));
+  jest.resetModules();
+  jest.doMock('expo-file-system',()=>({File:class {
+    digest(algorithm){return digest(algorithm);}
+    open(){return {readBytes,close(){}};}
+  },FileMode:{ReadOnly:'r'}}),{virtual:true});
+  const files=require('react-native-hash/expo/files');
+  await expect(files.hashFile('file:///a','SHA-512')).resolves.toBe('abc');
+  await expect(files.hashFile('/b','SHA-256')).rejects.toThrow('access denied');
+  await expect(files.hashFile('/b','SHA-256',{signal:new AbortController().signal}))
+    .resolves.toBe(createHash('sha256').digest('hex'));
+  expect(digest.mock.calls).toEqual([['SHA-512'],['SHA-256']]);
+  expect(readBytes).toHaveBeenCalledTimes(1);
+});
+
+test('native hashing groups preserve public batch boundaries and root grants',async()=>{
+  const hashGroup=jest.fn(async paths=>paths);
+  const grouped=fileAPI({...host,hashGroup});
+  const batches=[];
+  await grouped.hashFilesForFolders(['/a','/a/b'],'SHA-256',{
+    batchSize:3,onBatch:batch=>batches.push(batch)
+  });
+  expect(batches.map(batch=>[batch.FilesCount,batch.batchNumber,batch.isFinalBatch]))
+    .toEqual([[4,0,false],[4,1,true]]);
+  expect(hashGroup.mock.calls.map(([paths,root])=>[paths,root]))
+    .toEqual([[['/a/ONE.TXT','/a/b/two.txt','/a/no.bin'],'/a']]);
+  hashGroup.mockClear();
+  await grouped.hashFilesForFolder('/a','SHA-256',{signal:new AbortController().signal});
+  expect(hashGroup).not.toHaveBeenCalled();
+});

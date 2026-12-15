@@ -1,7 +1,7 @@
 #import "RnHash.h"
 #import <Security/SecRandom.h>
 #import <math.h>
-#import "engine/react_hash.h"
+#import "RNHDigest.h"
 
 static NSError *failure(NSString *text) {
     return [NSError errorWithDomain:@"RNHash" code:1 userInfo:@{NSLocalizedDescriptionKey:text}];
@@ -33,11 +33,8 @@ static NSArray *children(NSString *path, NSError **error) {
 }
 static NSString *readHash(NSInputStream *input, NSString *profile, int64_t length, NSData *key,
                           NSOperation *job, NSError **error) {
-    uint8_t empty=0;
-    rh_stream *hash=rh_open(profile.UTF8String,length,key ? (key.length ? key.bytes : &empty) : NULL,key.length);
-    if (!hash || rh_length(hash)>INT32_MAX/2) {
-        rh_close(hash); *error=failure(@"Invalid profile or output length"); return nil;
-    }
+    RNHDigest *hash = [[RNHDigest alloc] initWithProfile:profile length:length key:key];
+    if (!hash) { *error=failure(@"Invalid profile or output length"); return nil; }
     @try {
         [input open];
         uint8_t buf[32768];
@@ -46,17 +43,12 @@ static NSString *readHash(NSInputStream *input, NSString *profile, int64_t lengt
             NSInteger n=[input read:buf maxLength:sizeof(buf)];
             if (n<0) { *error=input.streamError ?: failure(@"Read failed"); return nil; }
             if (!n) break;
-            if (!rh_update(hash,buf,(size_t)n)) { *error=failure(@"Digest update failed"); return nil; }
+            if (![hash update:buf count:(size_t)n]) { *error=failure(@"Digest update failed"); return nil; }
         }
-        NSMutableData *digest=[NSMutableData dataWithLength:rh_length(hash)];
-        if (!rh_finish(hash,digest.mutableBytes,digest.length)) { *error=failure(@"Digest failed"); return nil; }
-        static const char hex[]="0123456789abcdef";
-        NSMutableData *text=[NSMutableData dataWithLength:digest.length*2];
-        char *dst=text.mutableBytes;
-        const uint8_t *bytes=digest.bytes;
-        for (NSUInteger i=0;i<digest.length;i++) { dst[2*i]=hex[bytes[i]>>4]; dst[2*i+1]=hex[bytes[i]&15]; }
-        return [[NSString alloc] initWithData:text encoding:NSASCIIStringEncoding];
-    } @finally { [input close]; rh_close(hash); }
+        NSString *value = [hash finish];
+        if (!value) *error=failure(@"Digest finalization failed");
+        return value;
+    } @finally { [input close]; }
 }
 static NSString *readFile(NSString *path, NSString *algorithm, int64_t length, NSData *key, NSOperation *job, NSError **error) {
     NSURL *url=localURL(path);
@@ -68,6 +60,44 @@ static NSString *readFile(NSString *path, NSString *algorithm, int64_t length, N
     return readHash(input,algorithm,length,key,job,error);
 }
 typedef id (^FileWork)(NSError **);
+
+// NSURLSession creates a serial delegate queue when delegateQueue is nil.
+@interface RNHURLReader : NSObject <NSURLSessionDataDelegate>
+@property (nonatomic, copy) NSString *profile;
+@property (nonatomic, strong) RNHDigest *digest;
+@property (nonatomic, strong) NSError *error;
+@property (nonatomic, copy) RCTPromiseResolveBlock resolve;
+@property (nonatomic, copy) RCTPromiseRejectBlock reject;
+@end
+
+@implementation RNHURLReader
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task
+ didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))completion {
+    NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+    if (status < 200 || status >= 400) self.error = failure(@"HTTP request failed");
+    else {
+        self.digest = [[RNHDigest alloc] initWithProfile:self.profile length:-1 key:nil];
+        if (!self.digest) self.error = failure(@"Invalid profile or output length");
+    }
+    completion(self.error ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
+}
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
+    if (!self.error && ![self.digest update:data.bytes count:data.length]) {
+        self.error = failure(@"Digest update failed");
+        [task cancel];
+    }
+}
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)networkError {
+    NSError *error = self.error ?: networkError;
+    NSString *value = error ? nil : [self.digest finish];
+    if (!value) {
+        error = error ?: failure(@"Digest finalization failed");
+        self.reject(@"RNH", error.localizedDescription, error);
+    } else self.resolve(value);
+    self.digest = nil;
+    [session finishTasksAndInvalidate];
+}
+@end
 
 @implementation RnHash {
     NSOperationQueue *_workers;
@@ -127,6 +157,21 @@ RCT_EXPORT_METHOD(hashFileProfile:(NSString *)path root:(NSString *)root algorit
             }
             return readFile(path,algo,(int64_t)length,key,token,e);
         } @finally { @synchronized (self->_jobs) { [self->_jobs removeObjectForKey:identifier]; } }
+    } resolve:resolve reject:reject];
+}
+RCT_EXPORT_METHOD(hashFileGroup:(NSArray<NSString *> *)paths root:(NSString *)root algorithm:(NSString *)algo
+                  length:(double)length resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:root work:^id(NSError **error) {
+        if (paths.count > 32 || !(length >= -1 && length <= 65536 && length == floor(length))) {
+            *error = failure(@"Invalid file group"); return nil;
+        }
+        NSMutableArray *results = [NSMutableArray arrayWithCapacity:paths.count];
+        for (NSString *path in paths) {
+            NSString *digest = readFile(path, algo, (int64_t)length, nil, nil, error);
+            if (!digest) return nil;
+            [results addObject:digest];
+        }
+        return results;
     } resolve:resolve reject:reject];
 }
 RCT_EXPORT_METHOD(hashFile:(NSString *)path algorithm:(NSString *)algo resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
@@ -205,15 +250,13 @@ RCT_EXPORT_METHOD(hashUrl:(NSString *)path method:(NSString *)method headers:(NS
     NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url];
     request.HTTPMethod=method;
     request.allHTTPHeaderFields=headers;
-    NSURLSession *session=[NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration delegate:nil delegateQueue:_workers];
-    [[session downloadTaskWithRequest:request completionHandler:^(NSURL *file, NSURLResponse *response, NSError *networkError){
-        NSError *error=networkError;
-        NSInteger status=[(NSHTTPURLResponse *)response statusCode];
-        if (!error && (!file || status<200 || status>=400)) error=failure(@"HTTP request failed");
-        NSString *value=error ? nil : readFile(file.path,algo,-1,nil,nil,&error);
-        if (error) reject(@"RNH",error.localizedDescription,error); else resolve(value);
-    }] resume];
-    [session finishTasksAndInvalidate];
+    RNHURLReader *reader = [RNHURLReader new];
+    reader.profile = algo;
+    reader.resolve = resolve;
+    reader.reject = reject;
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration
+                                                        delegate:reader delegateQueue:nil];
+    [[session dataTaskWithRequest:request] resume];
 }
 
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(secureRandomBase64:(double)length)

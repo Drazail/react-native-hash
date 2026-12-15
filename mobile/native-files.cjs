@@ -4,6 +4,8 @@ const bridge=NativeModules.RNHash;
 const classic=new Set(['MD5','SHA-1','SHA-224','SHA-256','SHA-384','SHA-512']);
 let sequence=0;
 const api=fileAPI({
+  hashGroup:bridge?.hashFileGroup && ((paths,root,algorithm,options)=>
+    bridge.hashFileGroup(paths,root,algorithm,options.outputLength ?? -1)),
   stat:(path,root)=>bridge.fileInfo(path,root),
   list:(path,root)=>bridge.fileChildren(path,root),
   async hash(path,root,algorithm,{outputLength,signal},key) {

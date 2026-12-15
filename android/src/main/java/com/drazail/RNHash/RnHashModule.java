@@ -99,6 +99,22 @@ public class RnHashModule extends ReactContextBaseJavaModule {
             try { promise.resolve(files.list(path)); } catch (Exception e) { promise.reject("RNH",e); }
         });
     }
+    @ReactMethod public void hashFileGroup(ReadableArray paths, String root, String algorithm, double length, Promise promise) {
+        fileWorkers.execute(() -> {
+            try {
+                if (paths.size() > 32 || !(length >= -1 && length <= 65536 && length == Math.floor(length)))
+                    throw new IllegalArgumentException("Invalid file group");
+                com.facebook.react.bridge.WritableArray result = Arguments.createArray();
+                AtomicBoolean cancelled = new AtomicBoolean(false);
+                for (int i = 0; i < paths.size(); i++) {
+                    try (InputStream input = files.open(paths.getString(i))) {
+                        result.pushString(FileDigest.read(input, algorithm, (long)length, null, cancelled));
+                    }
+                }
+                promise.resolve(result);
+            } catch (Exception e) { promise.reject("RNH", e); }
+        });
+    }
     @ReactMethod public void cancelFile(String id) {
         FileJob job=jobs.get(id);
         if (job!=null) job.cancel();
