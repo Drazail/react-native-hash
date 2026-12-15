@@ -10,15 +10,17 @@ let package = Package(
         .package(name: "ReactNative", path: "../../../../xcframeworks"),
     ],
     targets: [
+        .target(name: "RNHProviders", path: "ios/providers"),
         .target(
             name: "RNHash",
             dependencies: [
+                "RNHProviders",
                 .product(name: "ReactHeaders", package: "ReactNative"),
                 .product(name: "ReactNativeHeaders", package: "ReactNative"),
                 .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
             ],
             path: "ios",
-            exclude: ["engine/LICENSE", "engine/checksums.json", "engine/SOURCE"],
+            exclude: ["providers", "engine/LICENSE", "engine/checksums.json", "engine/SOURCE"],
             sources: ["RnHash.m", "RNHDigest.m", "engine/react_hash.c"],
             publicHeadersPath: ".",
             linkerSettings: [.linkedFramework("Security")]

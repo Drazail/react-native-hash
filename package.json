@@ -15,6 +15,7 @@
     },
     "./aead": {
       "types": "./crypto-entries/aead.d.ts",
+      "react-native": "./crypto-entries/aead.native.js",
       "require": "./crypto-entries/aead.cjs",
       "default": "./crypto-entries/aead.mjs"
     },
@@ -25,26 +26,31 @@
     },
     "./aes-kw": {
       "types": "./crypto-entries/aes-kw.d.ts",
+      "react-native": "./crypto-entries/aes-kw.native.js",
       "require": "./crypto-entries/aes-kw.cjs",
       "default": "./crypto-entries/aes-kw.mjs"
     },
     "./aes-kwp": {
       "types": "./crypto-entries/aes-kwp.d.ts",
+      "react-native": "./crypto-entries/aes-kwp.native.js",
       "require": "./crypto-entries/aes-kwp.cjs",
       "default": "./crypto-entries/aes-kwp.mjs"
     },
     "./aes-wrap": {
       "types": "./crypto-entries/aes-wrap.d.ts",
+      "react-native": "./crypto-entries/aes-wrap.native.js",
       "require": "./crypto-entries/aes-wrap.cjs",
       "default": "./crypto-entries/aes-wrap.mjs"
     },
     "./aes128-gcm": {
       "types": "./crypto-entries/aes128-gcm.d.ts",
+      "react-native": "./crypto-entries/aes128-gcm.native.js",
       "require": "./crypto-entries/aes128-gcm.cjs",
       "default": "./crypto-entries/aes128-gcm.mjs"
     },
     "./aes256-gcm": {
       "types": "./crypto-entries/aes256-gcm.d.ts",
+      "react-native": "./crypto-entries/aes256-gcm.native.js",
       "require": "./crypto-entries/aes256-gcm.cjs",
       "default": "./crypto-entries/aes256-gcm.mjs"
     },
@@ -70,6 +76,7 @@
     },
     "./chacha20-poly1305": {
       "types": "./crypto-entries/chacha20-poly1305.d.ts",
+      "react-native": "./crypto-entries/chacha20-poly1305.native.js",
       "require": "./crypto-entries/chacha20-poly1305.cjs",
       "default": "./crypto-entries/chacha20-poly1305.mjs"
     },
@@ -80,6 +87,7 @@
     },
     "./core": {
       "types": "./crypto-entries/core.d.ts",
+      "react-native": "./crypto-entries/core.native.js",
       "require": "./crypto-entries/core.cjs",
       "default": "./crypto-entries/core.mjs"
     },
@@ -105,81 +113,97 @@
     },
     "./ed25519": {
       "types": "./crypto-entries/ed25519.d.ts",
+      "react-native": "./crypto-entries/ed25519.native.js",
       "require": "./crypto-entries/ed25519.cjs",
       "default": "./crypto-entries/ed25519.mjs"
     },
     "./hkdf-sha256": {
       "types": "./crypto-entries/hkdf-sha256.d.ts",
+      "react-native": "./crypto-entries/hkdf-sha256.native.js",
       "require": "./crypto-entries/hkdf-sha256.cjs",
       "default": "./crypto-entries/hkdf-sha256.mjs"
     },
     "./hkdf-sha384": {
       "types": "./crypto-entries/hkdf-sha384.d.ts",
+      "react-native": "./crypto-entries/hkdf-sha384.native.js",
       "require": "./crypto-entries/hkdf-sha384.cjs",
       "default": "./crypto-entries/hkdf-sha384.mjs"
     },
     "./hkdf-sha512": {
       "types": "./crypto-entries/hkdf-sha512.d.ts",
+      "react-native": "./crypto-entries/hkdf-sha512.native.js",
       "require": "./crypto-entries/hkdf-sha512.cjs",
       "default": "./crypto-entries/hkdf-sha512.mjs"
     },
     "./hmac-keccak512": {
       "types": "./crypto-entries/hmac-keccak512.d.ts",
+      "react-native": "./crypto-entries/hmac-keccak512.native.js",
       "require": "./crypto-entries/hmac-keccak512.cjs",
       "default": "./crypto-entries/hmac-keccak512.mjs"
     },
     "./hmac-md5": {
       "types": "./crypto-entries/hmac-md5.d.ts",
+      "react-native": "./crypto-entries/hmac-md5.native.js",
       "require": "./crypto-entries/hmac-md5.cjs",
       "default": "./crypto-entries/hmac-md5.mjs"
     },
     "./hmac-ripemd160": {
       "types": "./crypto-entries/hmac-ripemd160.d.ts",
+      "react-native": "./crypto-entries/hmac-ripemd160.native.js",
       "require": "./crypto-entries/hmac-ripemd160.cjs",
       "default": "./crypto-entries/hmac-ripemd160.mjs"
     },
     "./hmac-sha1": {
       "types": "./crypto-entries/hmac-sha1.d.ts",
+      "react-native": "./crypto-entries/hmac-sha1.native.js",
       "require": "./crypto-entries/hmac-sha1.cjs",
       "default": "./crypto-entries/hmac-sha1.mjs"
     },
     "./hmac-sha224": {
       "types": "./crypto-entries/hmac-sha224.d.ts",
+      "react-native": "./crypto-entries/hmac-sha224.native.js",
       "require": "./crypto-entries/hmac-sha224.cjs",
       "default": "./crypto-entries/hmac-sha224.mjs"
     },
     "./hmac-sha256": {
       "types": "./crypto-entries/hmac-sha256.d.ts",
+      "react-native": "./crypto-entries/hmac-sha256.native.js",
       "require": "./crypto-entries/hmac-sha256.cjs",
       "default": "./crypto-entries/hmac-sha256.mjs"
     },
     "./hmac-sha3-256": {
       "types": "./crypto-entries/hmac-sha3-256.d.ts",
+      "react-native": "./crypto-entries/hmac-sha3-256.native.js",
       "require": "./crypto-entries/hmac-sha3-256.cjs",
       "default": "./crypto-entries/hmac-sha3-256.mjs"
     },
     "./hmac-sha3-512": {
       "types": "./crypto-entries/hmac-sha3-512.d.ts",
+      "react-native": "./crypto-entries/hmac-sha3-512.native.js",
       "require": "./crypto-entries/hmac-sha3-512.cjs",
       "default": "./crypto-entries/hmac-sha3-512.mjs"
     },
     "./hmac-sha384": {
       "types": "./crypto-entries/hmac-sha384.d.ts",
+      "react-native": "./crypto-entries/hmac-sha384.native.js",
       "require": "./crypto-entries/hmac-sha384.cjs",
       "default": "./crypto-entries/hmac-sha384.mjs"
     },
     "./hmac-sha512": {
       "types": "./crypto-entries/hmac-sha512.d.ts",
+      "react-native": "./crypto-entries/hmac-sha512.native.js",
       "require": "./crypto-entries/hmac-sha512.cjs",
       "default": "./crypto-entries/hmac-sha512.mjs"
     },
     "./hooks": {
       "types": "./crypto-entries/hooks.d.ts",
+      "react-native": "./crypto-entries/hooks.native.js",
       "require": "./crypto-entries/hooks.cjs",
       "default": "./crypto-entries/hooks.mjs"
     },
     "./hooks/*": {
       "types": "./crypto-entries/hooks/*.d.ts",
+      "react-native": "./crypto-entries/hooks/*.native.js",
       "require": "./crypto-entries/hooks/*.cjs",
       "default": "./crypto-entries/hooks/*.mjs"
     },
@@ -190,26 +214,31 @@
     },
     "./hpke": {
       "types": "./crypto-entries/hpke.d.ts",
+      "react-native": "./crypto-entries/hpke.native.js",
       "require": "./crypto-entries/hpke.cjs",
       "default": "./crypto-entries/hpke.mjs"
     },
     "./hpke-mlkem768-x25519-hkdf-sha256-chacha20poly1305-draft05": {
       "types": "./crypto-entries/hpke-mlkem768-x25519-hkdf-sha256-chacha20poly1305-draft05.d.ts",
+      "react-native": "./crypto-entries/hpke-mlkem768-x25519-hkdf-sha256-chacha20poly1305-draft05.native.js",
       "require": "./crypto-entries/hpke-mlkem768-x25519-hkdf-sha256-chacha20poly1305-draft05.cjs",
       "default": "./crypto-entries/hpke-mlkem768-x25519-hkdf-sha256-chacha20poly1305-draft05.mjs"
     },
     "./hpke-p-256-hkdf-sha256-aes-128-gcm": {
       "types": "./crypto-entries/hpke-p-256-hkdf-sha256-aes-128-gcm.d.ts",
+      "react-native": "./crypto-entries/hpke-p-256-hkdf-sha256-aes-128-gcm.native.js",
       "require": "./crypto-entries/hpke-p-256-hkdf-sha256-aes-128-gcm.cjs",
       "default": "./crypto-entries/hpke-p-256-hkdf-sha256-aes-128-gcm.mjs"
     },
     "./hpke-x25519-hkdf-sha256-aes-128-gcm": {
       "types": "./crypto-entries/hpke-x25519-hkdf-sha256-aes-128-gcm.d.ts",
+      "react-native": "./crypto-entries/hpke-x25519-hkdf-sha256-aes-128-gcm.native.js",
       "require": "./crypto-entries/hpke-x25519-hkdf-sha256-aes-128-gcm.cjs",
       "default": "./crypto-entries/hpke-x25519-hkdf-sha256-aes-128-gcm.mjs"
     },
     "./hpke-x25519-hkdf-sha256-chacha20poly1305": {
       "types": "./crypto-entries/hpke-x25519-hkdf-sha256-chacha20poly1305.d.ts",
+      "react-native": "./crypto-entries/hpke-x25519-hkdf-sha256-chacha20poly1305.native.js",
       "require": "./crypto-entries/hpke-x25519-hkdf-sha256-chacha20poly1305.cjs",
       "default": "./crypto-entries/hpke-x25519-hkdf-sha256-chacha20poly1305.mjs"
     },
@@ -235,66 +264,79 @@
     },
     "./md5": {
       "types": "./crypto-entries/md5.d.ts",
+      "react-native": "./crypto-entries/md5.native.js",
       "require": "./crypto-entries/md5.cjs",
       "default": "./crypto-entries/md5.mjs"
     },
     "./ml-dsa65": {
       "types": "./crypto-entries/ml-dsa65.d.ts",
+      "react-native": "./crypto-entries/ml-dsa65.native.js",
       "require": "./crypto-entries/ml-dsa65.cjs",
       "default": "./crypto-entries/ml-dsa65.mjs"
     },
     "./ml-kem768": {
       "types": "./crypto-entries/ml-kem768.d.ts",
+      "react-native": "./crypto-entries/ml-kem768.native.js",
       "require": "./crypto-entries/ml-kem768.cjs",
       "default": "./crypto-entries/ml-kem768.mjs"
     },
     "./p256": {
       "types": "./crypto-entries/p256.d.ts",
+      "react-native": "./crypto-entries/p256.native.js",
       "require": "./crypto-entries/p256.cjs",
       "default": "./crypto-entries/p256.mjs"
     },
     "./p384": {
       "types": "./crypto-entries/p384.d.ts",
+      "react-native": "./crypto-entries/p384.native.js",
       "require": "./crypto-entries/p384.cjs",
       "default": "./crypto-entries/p384.mjs"
     },
     "./p521": {
       "types": "./crypto-entries/p521.d.ts",
+      "react-native": "./crypto-entries/p521.native.js",
       "require": "./crypto-entries/p521.cjs",
       "default": "./crypto-entries/p521.mjs"
     },
     "./pbkdf2": {
       "types": "./crypto-entries/pbkdf2.d.ts",
+      "react-native": "./crypto-entries/pbkdf2.native.js",
       "require": "./crypto-entries/pbkdf2.cjs",
       "default": "./crypto-entries/pbkdf2.mjs"
     },
     "./pbkdf2-sha256": {
       "types": "./crypto-entries/pbkdf2-sha256.d.ts",
+      "react-native": "./crypto-entries/pbkdf2-sha256.native.js",
       "require": "./crypto-entries/pbkdf2-sha256.cjs",
       "default": "./crypto-entries/pbkdf2-sha256.mjs"
     },
     "./pbkdf2-sha384": {
       "types": "./crypto-entries/pbkdf2-sha384.d.ts",
+      "react-native": "./crypto-entries/pbkdf2-sha384.native.js",
       "require": "./crypto-entries/pbkdf2-sha384.cjs",
       "default": "./crypto-entries/pbkdf2-sha384.mjs"
     },
     "./pbkdf2-sha512": {
       "types": "./crypto-entries/pbkdf2-sha512.d.ts",
+      "react-native": "./crypto-entries/pbkdf2-sha512.native.js",
       "require": "./crypto-entries/pbkdf2-sha512.cjs",
       "default": "./crypto-entries/pbkdf2-sha512.mjs"
     },
     "./ps256": {
       "types": "./crypto-entries/ps256.d.ts",
+      "react-native": "./crypto-entries/ps256.native.js",
       "require": "./crypto-entries/ps256.cjs",
       "default": "./crypto-entries/ps256.mjs"
     },
     "./ps384": {
       "types": "./crypto-entries/ps384.d.ts",
+      "react-native": "./crypto-entries/ps384.native.js",
       "require": "./crypto-entries/ps384.cjs",
       "default": "./crypto-entries/ps384.mjs"
     },
     "./ps512": {
       "types": "./crypto-entries/ps512.d.ts",
+      "react-native": "./crypto-entries/ps512.native.js",
       "require": "./crypto-entries/ps512.cjs",
       "default": "./crypto-entries/ps512.mjs"
     },
@@ -310,16 +352,19 @@
     },
     "./rs256": {
       "types": "./crypto-entries/rs256.d.ts",
+      "react-native": "./crypto-entries/rs256.native.js",
       "require": "./crypto-entries/rs256.cjs",
       "default": "./crypto-entries/rs256.mjs"
     },
     "./rsa-oaep-256": {
       "types": "./crypto-entries/rsa-oaep-256.d.ts",
+      "react-native": "./crypto-entries/rsa-oaep-256.native.js",
       "require": "./crypto-entries/rsa-oaep-256.cjs",
       "default": "./crypto-entries/rsa-oaep-256.mjs"
     },
     "./rsa-pss": {
       "types": "./crypto-entries/rsa-pss.d.ts",
+      "react-native": "./crypto-entries/rsa-pss.native.js",
       "require": "./crypto-entries/rsa-pss.cjs",
       "default": "./crypto-entries/rsa-pss.mjs"
     },
@@ -330,16 +375,19 @@
     },
     "./sha1": {
       "types": "./crypto-entries/sha1.d.ts",
+      "react-native": "./crypto-entries/sha1.native.js",
       "require": "./crypto-entries/sha1.cjs",
       "default": "./crypto-entries/sha1.mjs"
     },
     "./sha224": {
       "types": "./crypto-entries/sha224.d.ts",
+      "react-native": "./crypto-entries/sha224.native.js",
       "require": "./crypto-entries/sha224.cjs",
       "default": "./crypto-entries/sha224.mjs"
     },
     "./sha256": {
       "types": "./crypto-entries/sha256.d.ts",
+      "react-native": "./crypto-entries/sha256.native.js",
       "require": "./crypto-entries/sha256.cjs",
       "default": "./crypto-entries/sha256.mjs"
     },
@@ -365,11 +413,13 @@
     },
     "./sha384": {
       "types": "./crypto-entries/sha384.d.ts",
+      "react-native": "./crypto-entries/sha384.native.js",
       "require": "./crypto-entries/sha384.cjs",
       "default": "./crypto-entries/sha384.mjs"
     },
     "./sha512": {
       "types": "./crypto-entries/sha512.d.ts",
+      "react-native": "./crypto-entries/sha512.native.js",
       "require": "./crypto-entries/sha512.cjs",
       "default": "./crypto-entries/sha512.mjs"
     },
@@ -400,6 +450,7 @@
     },
     "./x25519": {
       "types": "./crypto-entries/x25519.d.ts",
+      "react-native": "./crypto-entries/x25519.native.js",
       "require": "./crypto-entries/x25519.cjs",
       "default": "./crypto-entries/x25519.mjs"
     },
@@ -418,9 +469,18 @@
       "types": "./mobile/entropy.d.ts",
       "default": "./mobile/native-entropy.cjs"
     },
-    "./files": {"types":"./mobile/files.d.ts","default":"./mobile/native-files.cjs"},
-    "./expo/files": {"types":"./mobile/files.d.ts","default":"./mobile/expo-files.cjs"},
-    "./expo/crypto": {"types":"./mobile/expo-crypto.d.ts","default":"./mobile/expo-crypto.cjs"},
+    "./files": {
+      "types": "./mobile/files.d.ts",
+      "default": "./mobile/native-files.cjs"
+    },
+    "./expo/files": {
+      "types": "./mobile/files.d.ts",
+      "default": "./mobile/expo-files.cjs"
+    },
+    "./expo/crypto": {
+      "types": "./mobile/expo-crypto.d.ts",
+      "default": "./mobile/expo-crypto.cjs"
+    },
     "./expo/entropy": {
       "types": "./mobile/entropy.d.ts",
       "default": "./mobile/expo-entropy.cjs"
@@ -476,8 +536,12 @@
     "react-native": "^0.88.2 || ^0.89.0"
   },
   "peerDependenciesMeta": {
-    "expo-crypto": { "optional": true },
-    "expo-file-system": { "optional": true }
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

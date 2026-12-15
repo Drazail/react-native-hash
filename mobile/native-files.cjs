@@ -31,6 +31,8 @@ exports.hmacFile=api.hmacFile;
 exports.verifyFileHmac=api.verifyFileHmac;
 exports.hashString=(...args)=>bridge.hashString(...args);
 exports.generateHmac=async (text,key,algorithm)=>{
+  const host=require('./classic-host.cjs').mac(text,key,algorithm);
+  if (host!==undefined) return host;
   const {hmacBytes,decodeBytes,encodeBytes}=require('react-hash/core');
   return encodeBytes(await hmacBytes(decodeBytes(text,'utf8'),decodeBytes(key,'utf8'),algorithm),'hex');
 };

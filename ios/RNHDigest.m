@@ -42,7 +42,14 @@ static const HostProfile profiles[] = {
     PROFILE("SHA-256", SHA256), PROFILE("SHA-384", SHA384), PROFILE("SHA-512", SHA512)
 };
 
+extern void *rnh_sha3_create(const char *name);
+@protocol RNHSHA3Updates
+- (void)absorb:(NSData *)bytes;
+- (NSData *)result;
+@end
+
 @implementation RNHDigest {
+    id<RNHSHA3Updates> _sha3;
     DigestContext _ctx;
     const HostProfile *_host;
     BOOL _keyed;
@@ -67,12 +74,23 @@ static const HostProfile profiles[] = {
             return self;
         }
     }
+    if (length == -1 && !key && !strncmp(name, "SHA3-", 5)) {
+        _sha3 = CFBridgingRelease(rnh_sha3_create(name));
+        if (_sha3) {
+            _length = (size_t)atoi(name+5)/8;
+            return self;
+        }
+    }
     _portable = rh_open(name, length, key ? keyBytes : NULL, key.length);
     if (!_portable || rh_length(_portable) > INT32_MAX/2) return nil;
     _length = rh_length(_portable);
     return self;
 }
 - (BOOL)update:(const void *)bytes count:(size_t)count {
+    if (_sha3) {
+        [_sha3 absorb:[NSData dataWithBytesNoCopy:(void *)bytes length:count freeWhenDone:NO]];
+        return YES;
+    }
     if (_portable) return rh_update(_portable, bytes, count);
     if (_keyed) CCHmacUpdate(&_ctx.mac, bytes, count);
     else {
@@ -88,7 +106,8 @@ static const HostProfile profiles[] = {
 }
 - (NSString *)finish {
     NSMutableData *digest = [NSMutableData dataWithLength:_length];
-    if (_portable) {
+    if (_sha3) [digest setData:[_sha3 result]];
+    else if (_portable) {
         if (!rh_finish(_portable, digest.mutableBytes, _length)) return nil;
     } else if (_keyed) CCHmacFinal(&_ctx.mac, digest.mutableBytes);
     else _host->finish(&_ctx, digest.mutableBytes);

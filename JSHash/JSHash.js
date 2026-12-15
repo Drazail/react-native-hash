@@ -1,3 +1,4 @@
+import classicHost from '../mobile/classic-host.cjs';
 import Hash from 'react-native-hash/mobile/classic';
 
 const algorithms = new Map([
@@ -13,5 +14,7 @@ const algorithms = new Map([
 export default async function JSHash(message, algorithm) {
   const digest = algorithms.get(algorithm);
   if (!digest) throw new Error(`${algorithm} algorithm is not suported`);
+  const native = classicHost.hash(message, algorithm);
+  if (native !== undefined) return native;
   return Hash.format.Hex.stringify(digest(message));
 }

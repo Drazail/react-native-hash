@@ -2,6 +2,10 @@
 #import <Security/SecRandom.h>
 #import <math.h>
 #import "RNHDigest.h"
+#import <CommonCrypto/CommonKeyDerivation.h>
+#import <CommonCrypto/CommonHMAC.h>
+
+extern void *rnh_crypto_call(const void *request);
 
 static NSError *failure(NSString *text) {
     return [NSError errorWithDomain:@"RNHash" code:1 userInfo:@{NSLocalizedDescriptionKey:text}];
@@ -107,7 +111,7 @@ typedef id (^FileWork)(NSError **);
 RCT_EXPORT_MODULE(RNHash)
 + (BOOL)requiresMainQueueSetup { return NO; }
 - (NSDictionary *)constantsToExport {
-    return @{@"documentsDirectory":NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject};
+    return @{@"chachaAvailable":@YES, @"documentsDirectory":NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject};
 }
 - (instancetype)init {
     if ((self=[super initWithDisabledObservation])) {
@@ -128,6 +132,95 @@ RCT_EXPORT_MODULE(RNHash)
             if (error) reject(@"RNH",error.localizedDescription,error); else resolve(value);
         } @finally { if (grant) [url stopAccessingSecurityScopedResource]; }
     }];
+}
+RCT_EXPORT_METHOD(digestGroup:(NSArray<NSString *> *)messages key:(NSString *)encoded algorithm:(NSString *)algorithm
+                  resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:nil work:^id(NSError **error) {
+        NSData *key = encoded ? [[NSData alloc] initWithBase64EncodedString:encoded options:0] : nil;
+        if (encoded && !key) { *error = failure(@"Invalid key"); return nil; }
+        NSMutableArray *results = [NSMutableArray arrayWithCapacity:messages.count];
+        for (NSString *message in messages) {
+            @autoreleasepool {
+                NSData *bytes = [[NSData alloc] initWithBase64EncodedString:message options:0];
+                RNHDigest *hash = [[RNHDigest alloc] initWithProfile:algorithm length:-1 key:key];
+                NSString *value = bytes && [hash update:bytes.bytes count:bytes.length] ? [hash finish] : nil;
+                if (!value) { *error = failure(@"Digest failed"); return nil; }
+                [results addObject:value];
+            }
+        }
+        return results;
+    } resolve:resolve reject:reject];
+}
+
+RCT_EXPORT_METHOD(hostCrypto:(NSString *)operation profile:(NSString *)profile values:(NSArray<NSString *> *)values
+                  resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:nil work:^id(NSError **error) {
+        NSMutableArray *inputs = [NSMutableArray arrayWithCapacity:values.count];
+        for (NSString *value in values) {
+            NSData *data = [[NSData alloc] initWithBase64EncodedString:value options:0];
+            if (!data) { *error = failure(@"Invalid byte input"); return nil; }
+            [inputs addObject:data];
+        }
+        NSDictionary *request = @{@"operation":operation, @"profile":profile, @"values":inputs};
+        NSDictionary *result = CFBridgingRelease(rnh_crypto_call((__bridge const void *)request));
+        if (result[@"unsupported"]) return [NSNull null];
+        if (result[@"error"]) { *error = failure(result[@"error"]); return nil; }
+        NSMutableArray *output = [NSMutableArray new];
+        for (NSData *value in result[@"values"]) [output addObject:[value base64EncodedStringWithOptions:0]];
+        return output;
+    } resolve:resolve reject:reject];
+}
+
+RCT_EXPORT_METHOD(deriveKey:(NSString *)operation digest:(NSString *)digest material:(NSString *)material
+                  salt:(NSString *)saltString info:(NSString *)infoString rounds:(double)rounds length:(double)length
+                  resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    [self run:nil work:^id(NSError **error) {
+        NSMutableData *key = [[NSMutableData alloc] initWithBase64EncodedString:material options:0];
+        NSData *salt = [[NSData alloc] initWithBase64EncodedString:saltString options:0];
+        NSData *info = [[NSData alloc] initWithBase64EncodedString:infoString options:0];
+        BOOL hkdf = [operation isEqual:@"HKDF"];
+        if (!key || !salt || !info || !(length >= 0 && length <= INT_MAX && length == floor(length)) ||
+            !(rounds >= 0 && rounds <= INT_MAX && rounds == floor(rounds)) ||
+            (!hkdf && (![operation isEqual:@"PBKDF2"] || rounds < 1 || length < 1))) {
+            *error = failure(@"Invalid KDF parameters"); return nil;
+        }
+        CCPseudoRandomAlgorithm prf;
+        CCHmacAlgorithm mac;
+        size_t size;
+        if ([digest isEqual:@"SHA-256"]) { prf=kCCPRFHmacAlgSHA256; mac=kCCHmacAlgSHA256; size=32; }
+        else if ([digest isEqual:@"SHA-384"]) { prf=kCCPRFHmacAlgSHA384; mac=kCCHmacAlgSHA384; size=48; }
+        else if ([digest isEqual:@"SHA-512"]) { prf=kCCPRFHmacAlgSHA512; mac=kCCHmacAlgSHA512; size=64; }
+        else { *error = failure(@"Unsupported KDF digest"); return nil; }
+        if (hkdf && length > 255*size) { *error = failure(@"Invalid HKDF length"); return nil; }
+        NSMutableData *output = [NSMutableData dataWithLength:(NSUInteger)length];
+        uint8_t secret[64] = {0}, block[64] = {0};
+        @try {
+            if (hkdf) {
+                CCHmac(mac, salt.length ? salt.bytes : "", salt.length, key.bytes, key.length, secret);
+                for (size_t at=0, i=1; at<output.length; at+=size, i++) {
+                    CCHmacContext ctx;
+                    CCHmacInit(&ctx, mac, secret, size);
+                    if (i>1) CCHmacUpdate(&ctx, block, size);
+                    if (info.length) CCHmacUpdate(&ctx, info.bytes, info.length);
+                    uint8_t counter=(uint8_t)i;
+                    CCHmacUpdate(&ctx, &counter, 1);
+                    CCHmacFinal(&ctx, block);
+                    memset_s(&ctx,sizeof(ctx),0,sizeof(ctx));
+                    memcpy((uint8_t *)output.mutableBytes+at, block, MIN(size, output.length-at));
+                }
+            } else if (CCKeyDerivationPBKDF(kCCPBKDF2, key.length ? key.bytes : "", key.length,
+                       salt.length ? salt.bytes : (const uint8_t *)"", salt.length, prf, (uint32_t)rounds,
+                       output.mutableBytes, output.length) != kCCSuccess) {
+                *error = failure(@"PBKDF2 failed"); return nil;
+            }
+            return [output base64EncodedStringWithOptions:0];
+        } @finally {
+            memset_s(secret,sizeof(secret),0,sizeof(secret));
+            memset_s(block,sizeof(block),0,sizeof(block));
+            [output resetBytesInRange:NSMakeRange(0,output.length)];
+            [key resetBytesInRange:NSMakeRange(0,key.length)];
+        }
+    } resolve:resolve reject:reject];
 }
 RCT_EXPORT_METHOD(fileInfo:(NSString *)path root:(NSString *)root resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
     [self run:root work:^id(NSError **e){

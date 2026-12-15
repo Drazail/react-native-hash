@@ -72,6 +72,10 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         }
     }
 
+    @Override public java.util.Map<String,Object> getConstants() {
+        return java.util.Collections.singletonMap("chachaAvailable", HostCrypto.chacha() != null);
+    }
+
     public RnHashModule(ReactApplicationContext reactContext) {
         super(reactContext);
         files = new FileAccess(reactContext.getContentResolver());
@@ -87,6 +91,62 @@ public class RnHashModule extends ReactContextBaseJavaModule {
         for (FileJob job : jobs.values()) job.cancel();
         fileWorkers.shutdown();
         super.invalidate();
+    }
+
+    @ReactMethod public void digestGroup(ReadableArray messages, String encodedKey, String algorithm, Promise promise) {
+        fileWorkers.execute(() -> {
+            byte[] key = null;
+            try {
+                if (encodedKey != null) key = Base64.decode(encodedKey, Base64.DEFAULT);
+                com.facebook.react.bridge.WritableArray results = Arguments.createArray();
+                AtomicBoolean cancelled = new AtomicBoolean(false);
+                for (int i = 0; i < messages.size(); i++) {
+                    byte[] bytes = Base64.decode(messages.getString(i), Base64.DEFAULT);
+                    try {
+                        results.pushString(FileDigest.read(new ByteArrayInputStream(bytes), algorithm, -1, key, cancelled));
+                    } finally { Arrays.fill(bytes, (byte)0); }
+                }
+                promise.resolve(results);
+            } catch (Exception error) { promise.reject("RNH", error); }
+            finally { if (key != null) Arrays.fill(key, (byte)0); }
+        });
+    }
+
+    @ReactMethod public void hostCrypto(String operation, String profile, ReadableArray values, Promise promise) {
+        fileWorkers.execute(() -> {
+            byte[][] input = new byte[values.size()][], output = null;
+            try {
+                for (int i=0; i<input.length; i++) input[i]=Base64.decode(values.getString(i),Base64.DEFAULT);
+                output = HostCrypto.call(operation, profile, input);
+                if (output == null) { promise.resolve(null); return; }
+                com.facebook.react.bridge.WritableArray result = Arguments.createArray();
+                for (byte[] bytes : output) result.pushString(Base64.encodeToString(bytes,Base64.NO_WRAP));
+                promise.resolve(result);
+            } catch (Exception error) { promise.reject("RNH", error); }
+            finally {
+                for (byte[] bytes : input) if (bytes != null) Arrays.fill(bytes,(byte)0);
+                if (output != null) for (byte[] bytes : output) Arrays.fill(bytes,(byte)0);
+            }
+        });
+    }
+    @ReactMethod public void deriveKey(String operation, String digest, String material, String salt, String info,
+                                       double rounds, double length, Promise promise) {
+        fileWorkers.execute(() -> {
+            byte[] key = null, output = null;
+            try {
+                if (!(rounds >= 0 && rounds <= Integer.MAX_VALUE && rounds == Math.floor(rounds)) ||
+                    !(length >= 0 && length <= Integer.MAX_VALUE && length == Math.floor(length)))
+                    throw new IllegalArgumentException("Invalid KDF parameters");
+                key = Base64.decode(material, Base64.DEFAULT);
+                output = HostCrypto.derive(operation, digest, key, Base64.decode(salt, Base64.DEFAULT),
+                    Base64.decode(info, Base64.DEFAULT), (int)rounds, (int)length);
+                promise.resolve(Base64.encodeToString(output, Base64.NO_WRAP));
+            } catch (Exception error) { promise.reject("RNH", error); }
+            finally {
+                if (key != null) Arrays.fill(key, (byte)0);
+                if (output != null) Arrays.fill(output, (byte)0);
+            }
+        });
     }
 
     @ReactMethod public void fileInfo(String path, String root, Promise promise) {

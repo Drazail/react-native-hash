@@ -18,6 +18,7 @@ function writeEntry(name) {
     ? 'const hooks = require(' + source + ');\n' +
       namedHooks.map(hook => 'exports.' + hook + ' = hooks.' + hook + ';').join('\n') + '\n'
     : 'module.exports = require(' + source + ');\n';
+  require('./mobile-entries.cjs').writeMobile(name,base,directory,fs.writeFileSync,namedHooks);
   fs.writeFileSync(base + '.mjs', esModule);
   fs.writeFileSync(base + '.cjs', commonJS);
   fs.writeFileSync(base + '.d.ts', esModule);

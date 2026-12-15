@@ -2,6 +2,10 @@ import React, {useEffect, useState} from 'react';
 import {DeviceEventEmitter, Platform, Text} from 'react-native';
 import RNHash, {CONSTANTS, JSHash, JSHmac} from 'react-native-hash';
 import {sha256} from 'react-native-hash/sha256';
+import * as accelerated from 'react-native-hash/core';
+import * as portable from 'react-hash/core';
+import * as mobileAead from 'react-native-hash/aead';
+import * as portableAead from 'react-hash/aead';
 import {randomBytes} from 'react-native-hash/random';
 import {generateEd25519KeyPair, ed25519Sign, ed25519Verify} from 'react-native-hash/ed25519';
 import {encodeBytes} from 'react-native-hash/codecs';
@@ -163,6 +167,33 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
     === 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8',
   'Public JS HMAC differs');
 
+  const kdfKey=Uint8Array.of(0xff,0,42), salt=new Uint8Array(0), info=Uint8Array.of(0,7);
+  for (const width of [256,384,512]) {
+    const opts={prf:'HMAC-SHA'+width,iterations:17,length:69};
+    check(encodeBytes(await accelerated.pbkdf2(kdfKey,salt,opts),'hex')===
+      encodeBytes(await portable.pbkdf2(kdfKey,salt,opts),'hex'),'PBKDF2 '+width);
+    const hkdf='hkdfSha'+width;
+    check(encodeBytes(await accelerated[hkdf](kdfKey,salt,info,69),'hex')===
+      encodeBytes(await portable[hkdf](kdfKey,salt,info,69),'hex'),'HKDF '+width);
+  }
+  for (const profile of ['AES-128-GCM','AES-256-GCM','ChaCha20-Poly1305']) {
+    const sender=mobileAead.generateKey(profile);
+    const key=profile==='ChaCha20-Poly1305' ? sender.exportKey() : sender;
+    const packet=await mobileAead.encrypt(profile,sender,bytes,info);
+    check(encodeBytes(await portableAead.decrypt(profile,key,packet,info),'hex')==='616263',profile+' portable open');
+    check(encodeBytes(await mobileAead.decrypt(profile,key,packet,info),'hex')==='616263',profile+' host open');
+    packet[packet.length-1]^=1;
+    await checkRejected(mobileAead.decrypt(profile,key,packet,info),'tampered '+profile);
+  }
+  for (const [curve,generate] of [['p256','generateP256KeyPair'],['p384','generateP384KeyPair'],['p521','generateP521KeyPair']]) {
+    const pair=await accelerated[generate]();
+    const sig=await accelerated[curve+'Sign'](pair.privateKey,bytes);
+    check(await portable[curve+'Verify'](pair.publicKey,bytes,sig),curve+' reference verify');
+    check(await accelerated[curve+'Verify'](pair.publicKey,bytes,sig),curve+' mobile verify');
+  }
+  const wrapKey=new Uint8Array(32), raw=new Uint8Array(16);
+  const wrapped=await accelerated.aesWrapKey('AES-KW',wrapKey,raw);
+  check(encodeBytes(wrapped,'hex')===encodeBytes(await portable.aesWrapKey('AES-KW',wrapKey,raw),'hex'),'AES-KW');
   await fileFixture(root);
   if (expectNativeAndroid || (Platform.OS === 'ios' && RNHash)) {
     check(typeof RNHash?.hashFile === 'function', 'Native module was not autolinked');
