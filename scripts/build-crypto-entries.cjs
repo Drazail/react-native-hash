@@ -18,7 +18,13 @@ function writeEntry(name) {
     ? 'const hooks = require(' + source + ');\n' +
       namedHooks.map(hook => 'exports.' + hook + ' = hooks.' + hook + ';').join('\n') + '\n'
     : 'module.exports = require(' + source + ');\n';
-  require('./mobile-entries.cjs').writeMobile(name,base,directory,fs.writeFileSync,namedHooks);
+  const target = manifest.exports['./' + name] ?? manifest.exports['./hooks/*'];
+  if (target['react-native']) {
+    require('./mobile-entries.cjs').writeMobile(name,base,directory,fs.writeFileSync,namedHooks);
+  } else {
+    // Remove stale generated variants when an entry uses the default export in Metro.
+    fs.rmSync(base + '.native.js', {force: true});
+  }
   fs.writeFileSync(base + '.mjs', esModule);
   fs.writeFileSync(base + '.cjs', commonJS);
   fs.writeFileSync(base + '.d.ts', esModule);

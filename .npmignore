@@ -89,6 +89,8 @@ buck-out/
 /android/gradlew
 /android/gradlew.bat
 /android/gradle/wrapper/
+/ios/*.xcodeproj/
+/ios/*.xcworkspace/
 /.github/
 /.eslintrc
 /.gitattributes
