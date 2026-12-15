@@ -80,6 +80,15 @@ buck-out/
 /AGENTS.md
 
 # Repository and contributor tooling
+/scripts/
+/android/src/test/
+/android/.classpath
+/android/.project
+/android/.settings/
+/android/README.md
+/android/gradlew
+/android/gradlew.bat
+/android/gradle/wrapper/
 /.github/
 /.eslintrc
 /.gitattributes
