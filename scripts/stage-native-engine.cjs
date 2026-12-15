@@ -9,8 +9,7 @@ if (process.argv[2]) {
   fs.mkdirSync(dest, {recursive:true});
   for (const file of files) fs.copyFileSync(path.join(from,'src/native',file),path.join(dest,file));
   fs.copyFileSync(path.join(from,'LICENSE'),path.join(dest,'LICENSE'));
-  // Registry 1.0.0 supplies the imports, while the reviewed factory adds
-  // optional native arithmetic callbacks. Stage exactly one copy for Metro.
+  // Resolve the staged factory's helpers through the installed engine in Metro.
   const factory = fs.readFileSync(path.join(from,'src/bytes/rsa-factory.js'),'utf8')
     .replace(/from "\.\/([^"]+)\.js"/g,'from "react-hash/src/bytes/$1"');
   fs.writeFileSync(path.join(__dirname,'../mobile/rsa-factory.js'),factory);
