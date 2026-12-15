@@ -40,20 +40,41 @@ function digest(fallback,algorithm) {
     return fallback(message,...args);
   };
 }
+const webMacs={HmacSHA1:'SHA-1',HmacSHA256:'SHA-256',HmacSHA384:'SHA-384',HmacSHA512:'SHA-512'};
+function hasWebMac(profile) {
+  return Object.hasOwn(webMacs,profile) && globalThis.crypto?.subtle?.sign && globalThis.crypto?.subtle?.importKey;
+}
+async function webMac(profile,message,key,fallback) {
+  const data=bytes(message).slice(), secret=bytes(key).slice();
+  try {
+    const subtle=globalThis.crypto.subtle;
+    // HMAC block padding makes an empty key equivalent to one zero byte.
+    const handle=await subtle.importKey('raw',secret.length ? secret : Uint8Array.of(0),
+      {name:'HMAC',hash:webMacs[profile]},false,['sign']);
+    return new Uint8Array(await subtle.sign('HMAC',handle,data));
+  } catch (error) {
+    if (error.name!=='NotSupportedError') throw error;
+    return await fallback(data,secret);
+  } finally { secret.fill(0); }
+}
 function hmac(fallback,algorithm) {
   return async function(message,key,...args) {
     const selected=algorithm ?? args[0];
     if (macs.has(selected) && NativeModules.RNHash?.digestGroup)
       return decodeBytes((await digestGroup([message],key,selected))[0],'hex');
+    if (hasWebMac(selected))
+      return webMac(selected,message,key,(m,k)=>fallback(m,k,...args));
     return fallback(message,key,...args);
   };
 }
 function verify(fallback) {
   return async function(message,key,algorithm,tag) {
-    if (!macs.has(algorithm) || !NativeModules.RNHash?.digestGroup) return fallback(message,key,algorithm,tag);
+    const linked=NativeModules.RNHash?.digestGroup;
+    if (!macs.has(algorithm) || (!linked && !hasWebMac(algorithm))) return fallback(message,key,algorithm,tag);
     const input=bytes(tag);
     const expected=input.length<=64 ? input.slice() : null;
-    const actual=decodeBytes((await digestGroup([message],key,algorithm))[0],'hex');
+    const actual=linked ? decodeBytes((await digestGroup([message],key,algorithm))[0],'hex') :
+      await webMac(algorithm,message,key,(m,k)=>require('react-hash/core').hmacBytes(m,k,algorithm));
     if (!expected || actual.length!==expected.length) return false;
     let mismatch=0;
     for (let i=0;i<actual.length;i++) mismatch |= actual[i]^expected[i];

@@ -60,7 +60,8 @@ jobs:
             'mobile/entropy.d.ts', 'mobile/entropy.cjs', 'mobile/native-entropy.cjs', 'mobile/expo-entropy.cjs',
             'mobile/classic.cjs', 'mobile/classic.mjs', 'mobile/native-files.cjs', 'mobile/expo-files.cjs',
             'ios/engine/react_hash.c', 'ios/engine/LICENSE', 'android/src/main/cpp/stream_jni.c',
-            'ios/RnHash.h', 'ios/RnHash.m',
+            'ios/RnHash.h', 'ios/RnHash.m', 'ios/providers/RNHRSA.swift', 'ios/providers/RNHProviders.swift',
+            'crypto-entries/ps384.native.js', 'crypto-entries/hooks/aes128-gcm.native.js', 'mobile/rsa-factory.js',
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
           }
@@ -121,7 +122,7 @@ jobs:
         if: matrix.consumer == 'react-native'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: '37.0'
           target: google_apis
           arch: x86_64
           disable-animations: true

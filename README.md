@@ -102,6 +102,20 @@ const {privateKey, publicKey} = await generateEd25519KeyPair();
 
 An unavailable secure generator raises an error. Deterministic operations such as SHA-256 hashing work without setup.
 
+Linked apps can use Android and Apple crypto providers through the same functions and hooks. Provider selection depends on the operation and OS version. Unsupported profiles use the first-party engine. Prepared AES-GCM keys can be reused until the caller closes them.
+
+```js
+import {prepareAesGcmKey} from 'react-native-hash/aes128-gcm';
+
+const prepared = await prepareAesGcmKey(keyBytes);
+try {
+  const packet = await prepared.encrypt(message, aad);
+  const plaintext = await prepared.decryptBuffer(packet, aad);
+} finally {
+  prepared.close();
+}
+```
+
 ### Files on Android, iOS and Expo Go
 
 Import from `react-native-hash/files` in a linked app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and import the same functions from `react-native-hash/expo/files`. Supply a readable absolute path, a local file URL, or an Android document URI with a current read grant. Directory scans on Android require a readable directory or a tree grant. Expo SDK 58 streams granted Android documents into a temporary app-cache file so providers can supply pipes. Allow free space equal to the document size. The adapter removes its copy when the operation settles.
@@ -312,8 +326,6 @@ check out the [example](example/App.js) for more information.
 - [to do](https://github.com/Drazail/react-native-hash/wiki/To-Do)
 - [contribution guide](https://github.com/Drazail/react-native-hash/wiki/Contribution-Guide)
 - [code of conduct](https://github.com/Drazail/react-native-hash/wiki/Code-of-Conduct)
-
-#### Hashing files and urls are only supported on android at this point
 
 - all PRs are welcome
 

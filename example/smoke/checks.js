@@ -217,6 +217,15 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
   check(encodeBytes(await opening,'hex')==='616263','Prepared AES in flight');
   await checkRejected(prepared.decrypt(encrypted,info),'Closed AES key');
   if (RNHash?.hostCrypto) {
+    if (Platform.OS==='ios' && parseInt(Platform.Version,10)>=26) {
+      const kem=await portable.generateMlKem768KeyPair();
+      const encapsulated=await accelerated.mlKem768Encapsulate(kem.publicKey);
+      check(encodeBytes(encapsulated.sharedSecret,'hex')===encodeBytes(await portable.mlKem768Decapsulate(kem.privateKey,encapsulated.ciphertext),'hex'),'ML-KEM portable decapsulation');
+      const dsa=await portable.generateMlDsa65KeyPair();
+      const signature=await portable.mlDsa65Sign(dsa.privateKey,bytes,info);
+      check(await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,info),'ML-DSA mobile verify');
+      check(!await accelerated.mlDsa65Verify(dsa.publicKey,bytes,signature,salt),'ML-DSA wrong context');
+    }
     const rsa=await accelerated.generateRsaKeyPair('PS384',2048);
     const signature=await accelerated.rsaPssSign(rsa.privateKey,bytes,'PS384');
     check(await portable.rsaPssVerify(rsa.publicKey,bytes,signature,'PS384'),'RSA-PSS portable verify');
@@ -236,18 +245,32 @@ async function exercisePackage(expectNativeAndroid, computeHmac, installEntropy,
     check(RNHash == null, 'Expo Go unexpectedly loaded the native module');
   }
   const samples={};
-  for (const size of [256,65536]) {
-    const input=new Uint8Array(size);
+  async function compare(label,repeats,baseline,candidate) {
     const times={portable:[],mobile:[]};
     for (let round=0;round<5;round++) {
       for (const engine of (round%2 ? ['mobile','portable'] : ['portable','mobile'])) {
+        const operation=engine==='mobile' ? candidate : baseline;
         const start=performance.now();
-        for (let i=0;i<5;i++) await (engine==='mobile' ? accelerated : portable).digestBytes(input,'SHA-256');
-        if (round) times[engine].push((performance.now()-start)/5);
+        for (let i=0;i<repeats;i++) await operation();
+        if (round) times[engine].push((performance.now()-start)/repeats);
       }
     }
-    samples['sha256-'+size]=times;
+    samples[label]=times;
   }
+  for (const size of [256,65536]) {
+    const input=new Uint8Array(size);
+    await compare('sha256-'+size,5,()=>portable.digestBytes(input,'SHA-256'),()=>accelerated.digestBytes(input,'SHA-256'));
+    await compare('hmac-sha256-'+size,3,()=>portable.hmacBytes(input,kdfKey,'HmacSHA256'),()=>accelerated.hmacBytes(input,kdfKey,'HmacSHA256'));
+  }
+  const options={prf:'HMAC-SHA256',iterations:1024,length:32};
+  await compare('pbkdf2-1024',1,()=>portable.pbkdf2(kdfKey,salt,options),()=>accelerated.pbkdf2(kdfKey,salt,options));
+  await compare('hkdf-96',3,()=>portable.hkdfSha256(kdfKey,salt,info,96),()=>accelerated.hkdfSha256(kdfKey,salt,info,96));
+  const block=new Uint8Array(4096);
+  const baselineKey=await portableAead.prepareAesGcmKey('AES-128-GCM',raw);
+  const mobileKey=await mobileAead.prepareAesGcmKey('AES-128-GCM',raw);
+  try {
+    await compare('aes128-gcm-prepared-4096',3,()=>baselineKey.encrypt(block,info),()=>mobileKey.encrypt(block,info));
+  } finally { baselineKey.close(); mobileKey.close(); }
   return {platform:Platform.OS,version:Platform.Version,linked:Boolean(RNHash?.digestGroup),milliseconds:samples};
 }
 
