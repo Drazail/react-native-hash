@@ -47,11 +47,20 @@ else
 
 fi
 
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell am start -W -n org.rnh.fixture/.Grant --es mode "$mode"
+if [[ "$mode" == react-native ]]; then
+  # The picker grants above are explicit package grants. Bring the bare
+  # consumer forward directly on emulator images that restrict app launches.
+  adb shell am start -W -n com.example/.MainActivity
+fi
 
 if ! wait "$report_pid"; then
   adb shell dumpsys activity permissions | grep org.rnh.fixture || true
   tail -n 60 metro.log
+  adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+  adb logcat -b crash -d | tail -n 60
   adb logcat -d -s ReactNativeJS ReactNative AndroidRuntime | tail -n 100
   exit 1
 fi

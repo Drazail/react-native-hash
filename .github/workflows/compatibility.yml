@@ -110,7 +110,13 @@ jobs:
             https://github.com/expo/expo-go-releases/releases/download/Expo-Go-58.0.7/Expo-Go-58.0.7.apk
       - name: Build Android example
         working-directory: ${{ runner.temp }}/hash-example/android
-        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 2>&1 | tee "$RUNNER_TEMP/android-debug-build.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -Eiq 'could not resolve|could not (GET|HEAD)|timed out|temporarily unavailable' "$RUNNER_TEMP/android-debug-build.log"; then exit 1; fi
+            sleep 15
+          done
       - name: Build synthetic document provider for URI grant checks
         run: bash example/smoke/grants/build.sh "$RUNNER_TEMP/document-provider"
       - name: Enable KVM for the Android emulator
