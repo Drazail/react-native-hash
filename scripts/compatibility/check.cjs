@@ -6,17 +6,24 @@ const metro = require('metro');
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
 
 const rn = require('react-native/package.json').version;
-const older = rn === '0.72.17';
-const platform = process.platform === 'darwin' ? 'ios' : 'android';
+const {react} = require('./matrix.json')[rn];
+const minor = Number(rn.split('.')[1]);
+assert.equal(require('react/package.json').version, react);
+assert(!Object.hasOwn(require('./node_modules/react-native-hash/package.json'), 'deprecated'));
 const compiler = {
   darwin: 'osx-bin/hermesc', linux: 'linux64-bin/hermesc', win32: 'win64-bin/hermesc.exe',
 }[process.platform];
 
-async function check() {
+const hermesc = ['./node_modules/hermes-compiler/hermesc/', './node_modules/react-native/sdks/hermesc/']
+  .map(dir => dir + compiler).find(path => fs.existsSync(path));
+assert(hermesc, 'Hermes compiler unavailable');
+
+async function check(platform) {
   const root = process.cwd();
   const config = mergeConfig(getDefaultConfig(root), {maxWorkers: 2, watchFolders: [root]},
-    older ? {
+    minor < 79 ? {
       resolver: {unstable_enablePackageExports: true},
+    } : {}, minor === 72 ? {
       transformer: {
         getTransformOptions: async () => ({
           transform: {experimentalImportSupport: false, inlineRequires: false},
@@ -26,7 +33,7 @@ async function check() {
   const options = {entry: 'probe.js', platform, dev: false, minify: false};
   const bundle = await metro.runBuild(config, options);
   fs.writeFileSync('probe.bundle', bundle.code);
-  execFileSync('./node_modules/react-native/sdks/hermesc/' + compiler,
+  execFileSync(hermesc,
     ['-O', '-emit-binary', '-out', 'probe.hbc', 'probe.bundle']);
 
   // Only the VM run skips native startup. It must use the JS fallback with RNHash absent.
@@ -41,7 +48,7 @@ async function check() {
   const sha = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   const mac = '9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab';
   assert.deepEqual([...(await context.verify)],
-    [older ? '18.2.0' : '19.0.0', 'function', 'function', sha, mac, 'function', sha]);
+    [react, 'function', 'function', sha, mac, 'function', sha]);
   console.log('Passed Metro, Hermes compilation and JS fallback', rn, platform);
 }
-check().catch(error => { console.error(error); process.exitCode = 1; });
+check('android').then(() => check('ios')).catch(error => { console.error(error); process.exitCode = 1; });

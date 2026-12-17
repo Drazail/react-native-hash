@@ -1,7 +1,7 @@
 {
   "name": "react-native-hash",
   "title": "React Native Hash",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "Hashing, file digests, and cryptography hooks for React Native and Expo",
   "main": "index.js",
   "exports": {
@@ -532,13 +532,13 @@
   "license": "Apache-2.0",
   "readmeFilename": "README.md",
   "dependencies": {
-    "react-hash": "1.1.0"
+    "react-hash": "1.1.1"
   },
   "peerDependencies": {
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
-    "react": "^19.3.0",
-    "react-native": "^0.88.2 || ^0.89.0"
+    "react": "^18.2.0 || ^19.0.0",
+    "react-native": ">=0.72.17 <0.88.0 || ^0.88.2 || ^0.89.0"
   },
   "peerDependenciesMeta": {
     "expo-crypto": {
