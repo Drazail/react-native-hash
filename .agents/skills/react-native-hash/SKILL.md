@@ -7,12 +7,10 @@ description: Use react-native-hash to hash files and folders on Android or iOS, 
 
 ## Using the package
 
-See the [online documentation](https://react-native-hash.docs7.io/) and [guide for coding agents](https://react-native-hash.docs7.io/agents).
+Check the app's lockfile, installed export map and declarations. The following paths are relative to the package root, typically `node_modules/react-native-hash/` in an app.
 
-Check the app's lockfile, installed export map and declarations. The installed `docs/` directory matches that package. These links point to the 4.1.2 source release.
-
-- Start with [setup](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/setup.md) for native linking, Expo and Jest. Read [compatibility and migration](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/compatibility.md) for React pairs and Metro settings. For a 3.x app, consult the [feature comparison](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/3.x-vs-4.x.md).
-- Use the [text and hook API](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/api.md) for legacy callers, [crypto imports](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/crypto.md) for bytes, providers and keys, and [files and folders](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/files.md) for permissions, filters and batch behavior.
+- `docs/setup.md` covers native linking, Expo and Jest. For React versions, Metro settings and migration steps, see `docs/compatibility.md`. For a 3.x app, compare releases in `docs/3.x-vs-4.x.md`.
+- `docs/api.md` covers text and hooks, `docs/crypto.md` covers bytes, providers and keys, and `docs/files.md` covers permissions, filters and batch behavior.
 
 ## Select an API
 
