@@ -35,7 +35,7 @@ jobs:
             const minor = Number(rn.split('.')[1]);
             if (minor === 72) return {rn, gradle: '8.0.1', sdk: 33};
             if (minor < 80) return {rn, gradle: '8.13', sdk: 35};
-            return {rn, gradle: '9.4.1', sdk: 37};
+            return {rn, gradle: '9.4.1', sdk: 37, platform: "37.0"};
           });
           console.log('matrix=' + JSON.stringify({include}));
           NODE
@@ -71,7 +71,7 @@ jobs:
           gradle-version: ${{ matrix.gradle }}
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platforms;android-${{ matrix.sdk }} build-tools;${{ matrix.sdk }}.0.0 ndk;27.1.12297006 cmake;3.22.1'
+          packages: 'platforms;android-${{ matrix.platform || matrix.sdk }} build-tools;${{ matrix.sdk }}.0.0 ndk;27.1.12297006 cmake;3.22.1'
       - name: Assemble the Android library against the selected React Native version
         working-directory: ${{ runner.temp }}/consumer
         run: gradle :hash:assembleDebug --no-daemon -Pandroid.useAndroidX=true
