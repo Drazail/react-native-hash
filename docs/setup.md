@@ -14,7 +14,7 @@ npm install react-native-hash
 
 ## Coding agents
 
-Point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](../.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
+Run `npx skills add Drazail/react-native-hash --skill react-native-hash` for project discovery, or point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](../.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
 
 If your agent discovers project skills, copy `node_modules/react-native-hash/.agents/skills/react-native-hash/` into your project's `.agents/skills/` directory. Refresh the copy when you upgrade the package.
 

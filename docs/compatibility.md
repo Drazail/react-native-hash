@@ -8,12 +8,14 @@
 | --- | --- | --- |
 | 4.1.x | Long-term support (LTS) | Use [4.1.1](#install-411) for the wider React Native peer range. |
 | 4.0.0 | Deprecated | Keep the root imports. Check Metro before switching to 4.1.x. |
-| 3.0.3 | End-of-life | Remains installable without a deprecation warning. Plan a native rebuild. |
-| Earlier than 3.0.3 | Deprecated | Review the [feature comparison](3.x-vs-4.x.md) and upgrade to 4.1.x. |
+| 3.x | End-of-life | npm warns on install. [Check hook setters and rebuild](#migrate-from-3x-or-400). |
+| Earlier than 3.x | Deprecated | Review the [feature comparison](3.x-vs-4.x.md) and upgrade to 4.1.x. |
 
 ## Install 4.1.1
 
-Check the installed version with `npm ls react-native-hash`. If the registry still serves 4.1.0, build the 4.1.1 tarball from the GitHub tag in a separate directory. The package's prepare script generates the crypto imports.
+Install with `npm install react-native-hash@4.1.1` and verify with `npm ls react-native-hash`. Follow the [native setup steps](setup.md#react-native).
+
+To build from source instead, use the GitHub tag in a separate directory. The package's prepare script generates the crypto imports.
 
 ```sh
 git clone --depth 1 --branch 4.1.1 https://github.com/Drazail/react-native-hash.git

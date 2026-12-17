@@ -1,0 +1,29 @@
+name: Refresh Context7 documentation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - 'context7.json'
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh the public library when configured
+        env:
+          CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
+        run: |
+          if [[ -z "$CONTEXT7_API_KEY" ]]; then
+            echo "Context7 refresh is disabled until CONTEXT7_API_KEY is configured."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error https://context7.com/api/v1/refresh \
+            -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+            -H 'Content-Type: application/json' \
+            --data '{"libraryName":"/drazail/react-native-hash"}'

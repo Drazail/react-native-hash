@@ -1,0 +1,610 @@
+# react-native-hash
+
+> Hash files and folders, verify HMACs and encrypt bytes in React Native and Expo on Android and iOS.
+
+
+# Common tasks with react-native-hash
+
+Run `npm install react-native-hash` and check [React Native and Metro compatibility](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#react-native-compatibility). In a linked app, follow [native setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#react-native) before calling native methods.
+
+## Calculate SHA-256 in Expo Go
+
+Hashing text works in Expo Go without a custom native build. This example returns lowercase hex.
+
+```js
+import { JSHash } from "react-native-hash";
+
+export function sha256Text(text) {
+  return JSHash(text, "SHA-256");
+}
+```
+
+For a value that changes as the user types, see [useHash](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#react-hooks).
+
+## Hash a file on Android or iOS
+
+Use the linked file adapter for a readable local path or a granted Android document URI.
+
+```js
+import { hashFile } from "react-native-hash/files";
+
+export function sha256File(path) {
+  return hashFile(path, "SHA-256");
+}
+```
+
+In Expo Go run `npx expo install expo-file-system` and change the import to `react-native-hash/expo/files`. See [paths and permissions](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#paths-and-permissions) for Android tree grants and cache use.
+
+## Verify a file HMAC
+
+Supply a byte key and the full expected tag as bytes or hex. Use the same adapter as the original file read.
+
+```js
+import { verifyFileHmac } from "react-native-hash/files";
+
+export function verifyDownload(path, key, expectedTag) {
+  return verifyFileHmac(path, key, "HmacSHA256", expectedTag);
+}
+```
+
+A mismatch returns `false`. Handle file access errors separately. For many files use [folder batches and cancellation](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#batch-results).
+
+## Set up AES-GCM in a linked app
+
+Install secure randomness once at app startup before generating keys or encrypting. Use the [Expo entropy installer](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#expo-go) instead in Expo Go.
+
+```js
+import { installSecureRandom } from "react-native-hash/native/entropy";
+
+installSecureRandom();
+```
+
+Follow the [AES-GCM example](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#aes-gcm) to encrypt bytes and release the prepared key handle.
+
+# React Native Hash feature comparison
+
+[README](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [Compatibility and migration](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md) · [Setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md)
+
+Use **4.1.x LTS** for new work. The 3.x column describes its final release, 3.0.3. Version 4.0.0 retains the earlier Android API. Native iOS hashing and the new subpath imports arrived in 4.1.0. Version 4.1.1 keeps that API and [widens the React and React Native peers](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#react-native-compatibility).
+
+| Feature | [3.0.3](https://github.com/Drazail/react-native-hash/tree/3.0.3) | [4.0.0](https://github.com/Drazail/react-native-hash/tree/4.0.0) | [4.1.0](https://github.com/Drazail/react-native-hash/tree/4.1.0) |
+| --- | --- | --- | --- |
+| Maintenance | End-of-life | Deprecated | Long-term support |
+| Published React Native peers | 0.70.1 through 0.70.x | 0.88.2 through 0.88.x and 0.89.x | 0.88.2 through 0.88.x and 0.89.x |
+| [Text hashes and HMAC](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#hash-and-authenticate-text) | `JSHash`, `JSHmac` | Same calls | Same calls, with native acceleration when available |
+| [Root hooks](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#react-hooks) | `useHash`, `useHmac` | Same tuples | Same tuples |
+| TypeScript hook setters | Declarations reverse the setter order and return promises | Corrected order and `void` returns | Same as 4.0 |
+| Native Android | Text, HMAC, files, folders, URLs | Same methods | Same methods plus [file and crypto APIs](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) |
+| Native iOS | Sample module only | Sample module only | Text, HMAC, files, folders, URLs and crypto providers |
+| Minimum iOS target in podspec | 9.0 | 15.1 | 15.1 |
+| [Folder results](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#batch-events) | Aggregate or global `RNHashBatch` events | Same, with a final event for an empty Android scan | Also supports per-call `onBatch` and cancellation via `/files` |
+| Android document URIs | Local file paths | Local file paths | [Granted documents and directory trees](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#paths-and-permissions) |
+| File HMAC and verification | No | No | `hmacFile`, `verifyFileHmac` |
+| [Byte inputs and codecs](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#algorithm-imports) | No dedicated entry | No dedicated entry | Typed views, ArrayBuffers, hex, UTF-8, Base64 and Base64url |
+| [Algorithm-specific imports and hooks](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#hooks) | No | No | For example, `/sha256` and `/hooks/sha256` |
+| Standard SHA-3, BLAKE3 and SHAKE | No | No | Yes |
+| [Encryption, key derivation and signatures](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md) | No | No | Includes AEAD, HKDF, Argon2id and Ed25519 |
+| [Expo adapters](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#expo-go) | No dedicated adapters | No dedicated adapters | `/expo/files`, `/expo/crypto`, `/expo/entropy` |
+| [Secure randomness setup](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#secure-randomness) | No installer | No installer | Native and Expo installers |
+
+### Choosing an import
+
+- Keep the root imports for existing text calls and hooks. The historical `keccak` name means Keccak-512. Changing it to SHA3-512 changes the digest.
+- Use [`/files`](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) for new file operations, especially concurrent scans. Use `/expo/files` in Expo Go.
+- Use [a single algorithm import](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#algorithm-imports) for byte inputs. The result is bytes, so encode it as hex before comparing it with a string digest.
+
+Feature availability describes the release API. See the [tested configurations](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#react-native-compatibility) for the scope of the older React Native checks.
+
+# Strings and hooks
+
+[react-native-hash](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [Files and folders](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) · [Cryptography](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md)
+
+## Hash and authenticate text
+
+```js
+import { CONSTANTS, JSHash, JSHmac } from "react-native-hash";
+
+JSHash("hello", CONSTANTS.HashAlgorithms.sha256).then(console.log);
+
+function signMessage(message, secret) {
+  return JSHmac(message, secret, CONSTANTS.HmacAlgorithms.HmacSHA256);
+}
+```
+
+Both functions return promises for lowercase hex strings. Pass a private secret for HMAC.
+
+- `JSHash(message, algorithm)` accepts `MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, and `keccak` (Keccak-512).
+- `JSHmac(message, secret, algorithm)` accepts `HmacMD5`, `HmacSHA1`, `HmacSHA224`, `HmacSHA256`, `HmacSHA384`, and `HmacSHA512`.
+
+Use MD5 and SHA-1 only for legacy compatibility. `CONSTANTS` also contains legacy provider names such as `MD2`, `HmacKeccak`, and `PBEwithHmac*`. The two string functions reject those names. For standardized SHA-3, use [the crypto imports](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#algorithm-imports).
+
+## React hooks
+
+```jsx
+import { useHash, useHmac } from "react-native-hash";
+
+function useMessage(initialText, secret) {
+  const [digest, setHashAlgorithm, setText] = useHash("SHA-256", initialText);
+  const [tag, setMacAlgorithm, setMacText, setSecret] =
+    useHmac("HmacSHA256", initialText, secret);
+
+  function setMessage(text) {
+    setText(text);
+    setMacText(text);
+  }
+
+  return { digest, tag, setMessage, setSecret, setHashAlgorithm, setMacAlgorithm };
+}
+```
+
+Initial arguments apply on mount. Setters return `void`. Results start as `undefined` and update on a later render.
+
+The 4.x root defaults are `useHash("MD5", "hello World")` and `useHmac("HmacMD5", "hello World", "SecretKey")`. The default key is public. Supply your own secret for authentication. The [`/hooks` entry](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#hooks) waits for an explicit secret.
+
+## Native methods
+
+In a linked Android or iOS build, the default export is the `RNHash` native module. Use the [Expo file adapter](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) in Expo Go.
+
+```js
+import RNHash from "react-native-hash";
+
+async function inspect(file, folder, otherFolder, url, secret) {
+  const digest = await RNHash.hashFile(file, "SHA-256");
+  const text = await RNHash.hashString("hello", "SHA-256");
+  const tag = await RNHash.generateHmac("hello", secret, "HmacSHA256");
+  const remote = await RNHash.hashUrl(url, "GET", {}, "SHA-256");
+  const tracks = await RNHash.hashFilesForFolder(
+    folder, "SHA-256", 0, 1048576, ".mp3", -1, 0
+  );
+  const allTracks = await RNHash.hashFilesForFolders(
+    [folder, otherFolder], "SHA-256", 0, 1048576, ".mp3", -1, 0
+  );
+  return { digest, text, tag, remote, tracks, allTracks };
+}
+```
+
+The positional folder arguments are `path` or `paths`, `algorithm`, `minFileSize`, `maxFileSize`, `extensionFilter`, `batchSize`, and `delay`. The example selects nonempty MP3s smaller than 1 MiB. Use `""` for all suffixes. Size bounds are exclusive.
+
+## Batch events
+
+Pass `-1` for one [aggregate result](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#batch-results). Other batch sizes use at least one file per event and resolve to `null`. Subscribe before starting the scan. The event name retains the original spelling `CONSTANTS.Events.onBatchReccieved` (`RNHashBatch`).
+
+```js
+import { DeviceEventEmitter } from "react-native";
+import RNHash, { CONSTANTS } from "react-native-hash";
+
+async function scan(folder, onBatch) {
+  const subscription = DeviceEventEmitter.addListener(
+    CONSTANTS.Events.onBatchReccieved, onBatch
+  );
+  try {
+    await RNHash.hashFilesForFolder(folder, "SHA-256", -1, 1048576, "", 50, 10);
+  } finally {
+    subscription.remove();
+  }
+}
+```
+
+The event is global. Use [per-call callbacks](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#batch-results) for overlapping scans. Passing one file to `hashFilesForFolder` retains the historical `result.results.results` shape. Use `hashFile` for a digest string.
+
+# Compatibility and migration
+
+[README](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [3.x and 4.x comparison](https://github.com/Drazail/react-native-hash/blob/master/docs/3.x-vs-4.x.md) · [Setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md)
+
+## Release support
+
+| react-native-hash | Status | Upgrade advice |
+| --- | --- | --- |
+| 4.1.x | Long-term support (LTS) | Use [4.1.1](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#install-411) for the wider React Native peer range. |
+| 4.0.0 | Deprecated | Keep the root imports. Check Metro before switching to 4.1.x. |
+| 3.x | End-of-life | npm warns on install. [Check hook setters and rebuild](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#migrate-from-3x-or-400). |
+| Earlier than 3.x | Deprecated | Review the [feature comparison](https://github.com/Drazail/react-native-hash/blob/master/docs/3.x-vs-4.x.md) and upgrade to 4.1.x. |
+
+## Install 4.1.1
+
+Install with `npm install react-native-hash@4.1.1` and verify with `npm ls react-native-hash`. Follow the [native setup steps](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#react-native).
+
+To build from source instead, use the GitHub tag in a separate directory. The package's prepare script generates the crypto imports.
+
+```sh
+git clone --depth 1 --branch 4.1.1 https://github.com/Drazail/react-native-hash.git
+cd react-native-hash
+npm pack
+```
+
+In your app, run `npm install /absolute/path/to/react-native-hash-4.1.1.tgz`. Keep the tarball accessible to other developers and CI if the lockfile points to it. Follow the [native setup steps](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#react-native) after installation.
+
+## React Native compatibility
+
+Version 4.1.1 accepts React `^18.2.0 || ^19.0.0` and React Native `>=0.72.17 <0.88.0 || ^0.88.2 || ^0.89.0`. Use the React version required by your React Native release. React Native 0.88.0 and 0.88.1 remain outside the supported range. Version 4.1.0 declared React `^19.3.0` and React Native `^0.88.2 || ^0.89.0`.
+
+The matrix checks one patch per minor. These React versions are the tested pairs.
+
+| React Native tested | React | Metro | Settings |
+| --- | --- | --- | --- |
+| 0.72.17 | 18.2.0 | 0.76.9 | [Enable exports and disable inline requires](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#metro-on-react-native-072) |
+| 0.73.0, 0.74.0 | 18.2.0 | 0.80.12 | [Enable exports](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#metro-on-react-native-073-to-078) |
+| 0.75.0 | 18.3.1 | 0.80.12 | Enable exports |
+| 0.76.0, 0.77.0 | 18.3.1 | 0.81.5 | Enable exports |
+| 0.78.0 | 19.0.0 | 0.81.5 | Enable exports |
+| 0.79.0 | 19.0.0 | 0.82.0 | Default |
+| 0.80.0 | 19.1.0 | 0.82.2 | Default |
+| 0.81.0 | 19.1.0 | 0.83.1 | Default |
+| 0.82.0 | 19.1.1 | 0.83.1 | Default |
+| 0.83.0 | 19.2.0 | 0.83.3 | Default |
+| 0.84.0 | 19.2.3 | 0.83.3 | Default |
+| 0.85.0, 0.86.0, 0.87.0 | 19.2.3 | 0.84.0, 0.84.3, 0.87.0 respectively | Default |
+| 0.88.2, 0.89.0 | 19.3.0 | 0.87.1, 0.88.0 respectively | Default |
+
+[React Native 0.72 introduced opt-in package exports](https://reactnative.dev/blog/2023/06/21/package-exports-support). [React Native 0.79 enables them by default](https://reactnative.dev/blog/2025/04/08/react-native-0.79). The resolver setting is independent of the React hooks API.
+
+### Metro on React Native 0.73 to 0.78
+
+Merge the resolver setting into your app's `metro.config.js`. Keep existing transformer options.
+
+```js
+const { getDefaultConfig, mergeConfig } = require("@react-native/metro-config");
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), {
+  resolver: { unstable_enablePackageExports: true },
+});
+```
+
+Restart Metro with `npx react-native start --reset-cache`.
+
+### Metro on React Native 0.72
+
+With Metro defaults, the 4.0.0 root import resolves, but 4.1.x cannot resolve `react-native-hash/mobile/classic`. Enabling exports fixes the root import. With that change alone, the separate `/sha256` entry compiled but threw a `TypeError` when loaded without Expo Crypto. This configuration passed both checks on Android and iOS bundles.
+
+Merge these settings into the app's `metro.config.js`. Preserve any existing resolver or transformer customizations.
+
+```js
+const { getDefaultConfig, mergeConfig } = require("@react-native/metro-config");
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), {
+  resolver: { unstable_enablePackageExports: true },
+  transformer: {
+    getTransformOptions: async () => ({
+      transform: { experimentalImportSupport: false, inlineRequires: false },
+    }),
+  },
+});
+```
+
+Restart Metro with `npx react-native start --reset-cache`. Disabling inline requires changes when modules load across the app. If you only import the root package, start with the resolver setting alone.
+
+### What the checks cover
+
+The [compatibility workflow](https://github.com/Drazail/react-native-hash/actions/workflows/older-react-native.yml) installs the packed source with strict peer checks. The test apps pin the matching `@react-native/virtualized-lists` dependency to prevent npm from pulling in a newer React Native through its wildcard peer. The workflow builds React Native bundles for Android and iOS and compiles them to Hermes bytecode. A separate Node VM run skips native startup and checks SHA-256, HMAC-SHA-256, a byte digest, and the presence of the root hooks and `hashFile`.
+
+On 0.72.17 and 0.79.0, the React Native CLIs detected the Android package and iOS podspec in local checks. Separate React renderer tests verified the initial and updated `useHash` and `useHmac` results with a mocked native bridge.
+
+The native jobs assemble an Android debug library (minimum API 24, x86_64) and compile the Objective-C, C and Swift sources for the iOS 15.1 simulator target. These checks do not run an app on a device. Verify native calls, file permissions and your selected algorithms in a release build. Expo SDK 58 has [separate setup instructions](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#expo-go).
+
+## Migrate from 3.x or 4.0.0
+
+1. **Choose the package and React Native versions.** [Install 4.1.1](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md#install-411) in a branch of your app. Check your React version and apply the Metro settings above before starting the bundler.
+2. **Keep the root API.** Existing imports of `JSHash`, `JSHmac`, `CONSTANTS`, `useHash`, `useHmac`, and the default `RNHash` can stay. Keep the same algorithm names and argument order to preserve existing digests. Pass your own secret to `useHmac`. The root hook retains the public default key. The separate `/hooks` version waits for a secret.
+3. **Check TypeScript callers.** The 3.0.3 declarations reversed two hook setters. At runtime the order has always been `[digest, setAlgorithm, setMessage]`, with `setSecret` fourth for HMAC. In 4.x the setters return `void`. Read the digest on a subsequent render. It can be `undefined` initially.
+4. **Rebuild the native app.** Set the iOS deployment target to at least 15.1, install pods, then rebuild Android and iOS. Both 3.0.3 and 4.0.0 shipped only a sample iOS module. Version 4.1.x provides the hashing methods. Follow [setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md#react-native) before calling them.
+5. **Verify existing data.** Compare a digest and an HMAC against known values from your app. For a quick check, `await JSHash("abc", "SHA-256")` should return `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`. Test a readable file and an empty folder on each platform you ship.
+
+### Moving a folder scan to the 4.1 API
+
+Keep the positional calls for existing code. With `batchSize: -1` you get an aggregate result. With positive batch sizes, read the global `RNHashBatch` events and expect the promise to resolve to `null`. The 4.x types now express this distinction.
+
+For separate progress handlers on concurrent scans, move the same filters to [`/files`](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#batch-results). This example selects nonempty PDFs smaller than 1 MiB.
+
+```js
+import RNHash from "react-native-hash";
+import { hashFilesForFolder } from "react-native-hash/files";
+
+// Existing positional call. Subscribe to RNHashBatch before calling it.
+function scanLegacy(folder) {
+  return RNHash.hashFilesForFolder(folder, "SHA-256", 0, 1048576, ".pdf", 50, 0);
+}
+
+// 4.1. Each call owns its callback and cancellation signal.
+function scan(folder, onBatch, signal) {
+  return hashFilesForFolder(folder, "SHA-256", {
+    minFileSize: 0, maxFileSize: 1048576, extensionFilter: ".pdf",
+    batchSize: 50, onBatch, signal,
+  });
+}
+```
+
+Remove the global listener when switching to the callback form. Handle the final batch even when `FilesCount` is zero. For a single file use `hashFile` directly.
+
+# Cryptography
+
+[react-native-hash](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [Setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md) · [Strings and hooks](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md)
+
+## Algorithm imports
+
+The crypto entries follow [react-hash](https://github.com/Drazail/react-hash). Replace the `react-hash/` prefix with `react-native-hash/` for the same algorithm or hook. Import one algorithm to limit what the bundler loads.
+
+```js
+import { sha256 } from "react-native-hash/sha256";
+import { decodeBytes, encodeBytes } from "react-native-hash/codecs";
+
+async function hashText(text) {
+  const message = decodeBytes(text, "utf8");
+  return encodeBytes(await sha256(message), "hex");
+}
+```
+
+Use `ArrayBuffer` or a view over the bytes you want to process. The codecs support `utf8`, `hex`, `base64`, and `base64url`.
+
+- `/core` — digests, HMAC, key derivation, passwords, signatures, key agreement, HPKE, and authenticated streams.
+- `/aead` — AES-GCM, ChaCha20-Poly1305, and XChaCha20-Poly1305.
+- `/hooks` — React hooks for the shared engine.
+- `/core/wasm`, `/aead/wasm`, and `/hooks/wasm` — optional WebAssembly with a JavaScript fallback.
+- `/crypto-react` — legacy algorithms and encoders.
+
+The [shared API reference](https://github.com/Drazail/react-hash/blob/1.1.0/docs/algorithms.md) lists individual paths, including SHA-3, BLAKE3, Argon2id, Ed25519, RSA, ML-KEM, ML-DSA, and SLH-DSA.
+
+## Hooks
+
+```jsx
+import { useSha256 } from "react-native-hash/hooks/sha256";
+import { useHmacSha256 } from "react-native-hash/hooks/hmac-sha256";
+
+function useMessage(initialBytes) {
+  const [digest, setMessage] = useSha256(initialBytes);
+  const [sign, pending, error] = useHmacSha256();
+  return { digest, setMessage, sign, pending, error };
+}
+```
+
+Digest hooks return `[digest, setMessage]`. Supply a new byte view to update the digest. Action hooks return `[run, pending, error]`. Call `await sign(message, key)` from an event handler. Each call returns its own promise. Status reflects the latest call.
+
+Import a single named hook from a path such as `react-native-hash/hooks/useVerifyHmac`. The `useHmac` hook from `react-native-hash/hooks` waits for a secret. The [root hooks](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#react-hooks) retain the 4.x defaults.
+
+## Secure randomness
+
+Call `installSecureRandom()` once at startup before generating keys, salts, nonces, or random bytes. It preserves an existing `crypto.getRandomValues` and throws if a secure source is unavailable. Hashing a message requires no setup.
+
+### Linked Android or iOS app
+
+```js
+import { installSecureRandom } from "react-native-hash/native/entropy";
+import { randomBytes } from "react-native-hash/random";
+
+installSecureRandom();
+const salt = randomBytes(16);
+```
+
+### Expo Go
+
+Install `expo-crypto` with `npx expo install expo-crypto`.
+
+```js
+import { installSecureRandom } from "react-native-hash/expo/entropy";
+import { generateEd25519KeyPair } from "react-native-hash/ed25519";
+
+installSecureRandom();
+
+async function createSigner() {
+  const { privateKey, publicKey } = await generateEd25519KeyPair();
+  return { privateKey, publicKey };
+}
+```
+
+## Native providers
+
+Linked apps can use Android and Apple providers through the same functions and hooks. Selection depends on the operation, input, and OS version. The shared engine handles unsupported profiles. File operations use the [file adapters](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md).
+
+### AES-GCM
+
+After setting up secure randomness, prepare a key for repeated use. A fixed algorithm import selects the profile.
+
+```js
+import { generateKey, prepareAesGcmKey } from "react-native-hash/aes128-gcm";
+
+async function roundTrip(message) {
+  const aes = await prepareAesGcmKey(generateKey());
+  try {
+    const packet = await aes.encrypt(message);
+    return await aes.decrypt(packet);
+  } finally {
+    aes.close();
+  }
+}
+```
+
+`aes.decrypt(packet)` returns a `Uint8Array`. Use `await aes.decryptBuffer(packet)` for an `ArrayBuffer`. Supply the same optional associated data when encrypting and decrypting.
+
+### Expo Crypto
+
+With `expo-crypto` installed, `/expo/crypto` can use the host for MD5, SHA-1, SHA-256/384/512, and AES-128/256-GCM. AES packets contain a 12-byte nonce, ciphertext, and a 16-byte tag.
+
+```js
+import {
+  digestBytes, encrypt, decrypt, prepareAesGcmKey,
+} from "react-native-hash/expo/crypto";
+
+async function roundTrip(key, message) {
+  const digest = await digestBytes(message, "SHA-256");
+  const packet = await encrypt("AES-256-GCM", key, message);
+  const plaintext = await decrypt("AES-256-GCM", key, packet);
+  return { digest, plaintext };
+}
+
+const prepare = key => prepareAesGcmKey("AES-256-GCM", key);
+```
+
+Pass a 32-byte key to this example. Close the handle returned by `await prepare(key)` when finished.
+
+# Files and folders
+
+[react-native-hash](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [Setup](https://github.com/Drazail/react-native-hash/blob/master/docs/setup.md) · [Native 4.x API](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#native-methods)
+
+Use `react-native-hash/files` in a linked Android or iOS app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and change the import to `react-native-hash/expo/files`. Both entries expose the same functions.
+
+## Hash a file
+
+```js
+import { hashFile, hmacFile, verifyFileHmac } from "react-native-hash/files";
+
+async function inspectFile(path, key) {
+  const digest = await hashFile(path, "SHA-256");
+  const extended = await hashFile(path, "SHAKE256", { outputLength: 48 });
+  const tag = await hmacFile(path, key, "HmacSHA256");
+  return { digest, extended, tag };
+}
+
+async function verifyFile(path, key, expectedTag) {
+  return verifyFileHmac(path, key, "HmacSHA256", expectedTag);
+}
+```
+
+File digests and HMAC tags are lowercase hex. Pass the key as an `ArrayBuffer` or a typed view. Verification accepts the full expected tag as hex or bytes and returns `false` on mismatch.
+
+### Paths and permissions
+
+- Pass an absolute path or a local `file://` URL the app can read.
+- On Android, a `content://` document needs a current read grant. A directory scan needs a readable directory or a tree grant.
+- Expo SDK 58 copies streamed Android documents into the app cache and removes the copy when the operation settles. Allow free space equal to the document size.
+
+## Filter a folder
+
+```js
+import { hashFilesForFolder } from "react-native-hash/files";
+
+async function hashDocuments(folder) {
+  const batch = await hashFilesForFolder(folder, "BLAKE3", {
+    extensionFilter: ".pdf",
+    minFileSize: 0,
+    maxFileSize: 1048576,
+  });
+  return batch.results;
+}
+```
+
+Scans recurse into subdirectories. This example selects nonempty PDFs smaller than 1 MiB.
+
+- `minFileSize` and `maxFileSize` are exclusive byte bounds. Omit both to include all sizes. A size filter requires the provider to report file sizes.
+- `extensionFilter` matches the end of the lowercased name. Supply a lowercase suffix or `""` for all files. Android document trees match the URI, which may contain an opaque ID without an extension.
+- `outputLength` applies to each file. See [algorithms](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md#algorithms).
+
+## Batch results
+
+Omit `batchSize` or use `-1` for one result. For progress updates, pass a positive `batchSize` and an `onBatch` callback. Each scan awaits its own callback and resolves to `null`. The optional `delay` is in milliseconds.
+
+```js
+import { hashFilesForFolders } from "react-native-hash/files";
+
+function scan(folders, onBatch) {
+  const controller = new AbortController();
+  const done = hashFilesForFolders(folders, "SHA-256", {
+    batchSize: 50,
+    delay: 10,
+    signal: controller.signal,
+    onBatch,
+  });
+  return { done, cancel: () => controller.abort() };
+}
+```
+
+Await `done` for completion. Calling `cancel()` rejects the pending scan. Single-file operations also accept `{ signal }` as their final argument.
+
+```ts
+interface HashBatch {
+  FilesCount: number;
+  batchNumber: number;
+  isFinalBatch: boolean;
+  results: Record<string, string>;
+}
+```
+
+`FilesCount` counts matching files across the scan. Paths are collected before hashing, so metadata memory grows with the tree. Batch numbers start at zero. Each `results` map contains paths or URIs and their hex digests. An empty scan still produces one final batch with an empty map.
+
+The positional overloads retain the [4.x batch event](https://github.com/Drazail/react-native-hash/blob/master/docs/api.md#batch-events).
+
+## Text and URLs
+
+```js
+import { hashString, generateHmac, hashUrl } from "react-native-hash/files";
+
+async function inspectResponse(url, secret) {
+  const digest = await hashUrl(url, "GET", { Accept: "application/json" }, "SHA-256");
+  const local = await hashString("hello", "SHA-256");
+  const tag = await generateHmac("hello", secret, "HmacSHA256");
+  return { digest, local, tag };
+}
+```
+
+`hashUrl` hashes the HTTP response body. `generateHmac` takes a string key. Choose a digest with a default output length for text and URLs.
+
+## Algorithms
+
+- Fixed digests — `MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA-512/224`, `SHA-512/256`, `keccak`, `SHA3-224`, `SHA3-256`, `SHA3-384`, `SHA3-512`, `RIPEMD-160`. Omit `outputLength`.
+- Variable digests — `BLAKE2s` accepts 1–32 bytes, `BLAKE2b` accepts 1–64, and `BLAKE3` defaults to 32. `SHAKE128` and `SHAKE256` require `outputLength` in bytes.
+- File HMAC — `HmacMD5`, `HmacSHA1`, `HmacSHA224`, `HmacSHA256`, `HmacSHA384`, `HmacSHA512`, `HmacSHA3`, `HmacRIPEMD160`, `HMAC-SHA3-256`, `HMAC-SHA3-512`.
+
+`keccak` and `HmacSHA3` use Keccak-512. Use explicit `SHA3-*` and `HMAC-SHA3-*` names for FIPS SHA-3. Reserve MD5 and SHA-1 for legacy compatibility. Folder operations compute digests. HMAC and verification operate on individual files.
+
+# Setup
+
+[react-native-hash](https://github.com/Drazail/react-native-hash/blob/master/README.md) · [Files and folders](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) · [Cryptography](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md)
+
+For 4.1.1, use React Native 0.72.17 through 0.87.x, 0.88.2 through 0.88.x, or 0.89.x with the React version your app requires. See [compatibility and migration](https://github.com/Drazail/react-native-hash/blob/master/docs/compatibility.md) for installation from source and Metro settings before 0.79. Expo SDK 58 is tested with React Native 0.88.2.
+
+## Installation
+
+The file, crypto, and Expo imports require 4.1.0 or later.
+
+```sh
+npm install react-native-hash
+```
+
+## Coding agents
+
+Run `npx skills add Drazail/react-native-hash --skill react-native-hash` for project discovery, or point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](https://github.com/Drazail/react-native-hash/blob/master/.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
+
+If your agent discovers project skills, copy `node_modules/react-native-hash/.agents/skills/react-native-hash/` into your project's `.agents/skills/` directory. Refresh the copy when you upgrade the package.
+
+## React Native
+
+Android and iOS autolink the native module. Install the iOS pods on macOS, then rebuild the app.
+
+```sh
+cd ios
+bundle exec pod install
+```
+
+Use [`react-native-hash/files`](https://github.com/Drazail/react-native-hash/blob/master/docs/files.md) for file operations. For key generation and encryption, [set up secure randomness](https://github.com/Drazail/react-native-hash/blob/master/docs/crypto.md#secure-randomness) at app startup.
+
+## Expo Go
+
+`JSHash`, `JSHmac`, and their hooks work in Expo Go. Install the SDK-compatible peer for each optional feature.
+
+- For `react-native-hash/expo/files`, run `npx expo install expo-file-system`.
+- For `react-native-hash/expo/crypto` and `react-native-hash/expo/entropy`, run `npx expo install expo-crypto`.
+
+## Expo development builds
+
+Install the package before building so Expo can autolink it. Rebuild the native app when adding the module.
+
+```sh
+npx expo run:android
+# On macOS
+npx expo run:ios
+```
+
+Use the linked React Native imports in the new build.
+
+## Jest
+
+The 4.x root API works with existing transforms. If Jest transforms dependencies, include `react-hash` alongside `react-native-hash` for the crypto imports. See the [repository configuration](https://github.com/Drazail/react-native-hash/blob/master/package.json).
+
+## Run the example
+
+From the repository root, run `npm pack`. Copy [`example/`](https://github.com/Drazail/react-native-hash/tree/4.1.1/example) outside the repository. In the copy, install the tarball using the filename printed by npm.
+
+```sh
+npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.1.1.tgz
+npm run android
+```
+
+On macOS, run `bundle install` in the copy, `bundle exec pod install` in its `ios/` directory, then `npm run ios` from the copy. Supply readable paths for the [example app](https://github.com/Drazail/react-native-hash/blob/4.1.1/example/App.js) file and folder buttons.

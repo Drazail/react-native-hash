@@ -1,0 +1,19 @@
+# react-native-hash
+
+> Hash files and folders, verify HMACs and encrypt bytes in React Native and Expo on Android and iOS.
+
+## Documentation
+
+- [Common tasks with react-native-hash](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/recipes.md)
+- [React Native Hash feature comparison](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/3.x-vs-4.x.md)
+- [Strings and hooks](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/api.md)
+- [Compatibility and migration](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/compatibility.md)
+- [Cryptography](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/crypto.md)
+- [Files and folders](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/files.md)
+- [Setup](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/setup.md)
+
+## Optional
+
+- [Complete documentation](https://raw.githubusercontent.com/Drazail/react-native-hash/master/llms-full.txt)
+- [Agent skill](https://raw.githubusercontent.com/Drazail/react-native-hash/master/.agents/skills/react-native-hash/SKILL.md)
+- [npm](https://www.npmjs.com/package/react-native-hash)

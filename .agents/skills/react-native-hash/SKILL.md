@@ -1,6 +1,6 @@
 ---
 name: react-native-hash
-description: Integrate, upgrade, troubleshoot and maintain react-native-hash in React Native or Expo apps, including Metro resolution, text and byte APIs, hooks, native file access, crypto providers and verification.
+description: Use react-native-hash to hash files and folders on Android or iOS, calculate SHA-256 in Expo Go, verify file HMACs, set up AES-GCM, migrate 3.x hooks or troubleshoot React Native Metro and native linking.
 ---
 
 # React Native Hash

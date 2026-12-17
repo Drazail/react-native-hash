@@ -69,3 +69,5 @@ buck-out/
 # Local planning
 /Plans/
 /crypto-entries/
+
+/dist/skills/

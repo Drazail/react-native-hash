@@ -1,5 +1,7 @@
 # react-native-hash
 
+[![Install react-native-hash on skills.sh](https://skills.sh/b/drazail/react-native-hash)](https://skills.sh/drazail/react-native-hash/react-native-hash)
+
 Hash text, bytes, files, and folders in React Native. Use the same crypto functions and hooks on Android, iOS, and Expo Go.
 
 ## Installation
@@ -8,7 +10,7 @@ Hash text, bytes, files, and folders in React Native. Use the same crypto functi
 npm install react-native-hash
 ```
 
-**4.1.x is the long-term support (LTS) line.** The wider peer ranges below start in **4.1.1**. Check the version in your lockfile. If the registry still resolves 4.1.0, see [how to install the 4.1.1 source release](docs/compatibility.md#install-411).
+**4.1.x is the long-term support (LTS) line.** The wider peer ranges below start in **4.1.1**. To follow the LTS line, run `npm install react-native-hash@lts`.
 
 ### Migration cheat sheet
 
@@ -24,6 +26,16 @@ Keep the React version required by your React Native app. For exact version pair
 | Upgrading from 4.1.0 | Keep existing API calls. Apply the Metro settings above for your React Native version. |
 
 See the [3.x and 4.x comparison](docs/3.x-vs-4.x.md) for API changes and [setup](docs/setup.md) for native builds and Expo SDK 58.
+
+## Coding agents
+
+Install the [react-native-hash skill](.agents/skills/react-native-hash/SKILL.md) in your project with the [skills CLI](https://skills.sh/docs).
+
+```sh
+npx skills add Drazail/react-native-hash --skill react-native-hash
+```
+
+See [common tasks](docs/recipes.md), the [documentation index](llms.txt) or the [full text for agents](llms-full.txt).
 
 ## Quick start
 

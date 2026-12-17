@@ -106,3 +106,7 @@ buck-out/
 /.gitattributes
 /CODE_OF_CONDUCT.md
 /CONTRIBUTING.md
+
+/context7.json
+/dist/*
+!/dist/skills/

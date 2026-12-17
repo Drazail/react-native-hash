@@ -499,7 +499,8 @@
   },
   "scripts": {
     "test": "jest",
-    "prepare": "node scripts/build-crypto-entries.cjs"
+    "docs:agents": "node scripts/agent-docs.cjs",
+    "prepare": "node scripts/build-crypto-entries.cjs && node scripts/agent-docs.cjs --pack"
   },
   "repository": {
     "type": "git",
@@ -524,7 +525,17 @@
     "android",
     "keccak",
     "hash-algorithm",
-    "hmac"
+    "hmac",
+    "ios",
+    "expo",
+    "expo-crypto",
+    "file-hash",
+    "sha256",
+    "sha3",
+    "blake3",
+    "aes-gcm",
+    "cryptography",
+    "agent-skills"
   ],
   "author": {
     "name": "Drazail"

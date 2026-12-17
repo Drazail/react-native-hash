@@ -1,0 +1,13 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "React Native Hash",
+  "description": "Hash files and folders, verify HMACs and encrypt bytes in React Native and Expo on Android and iOS.",
+  "folders": [
+    "docs"
+  ],
+  "rules": [
+    "Choose react-native-hash/files for linked native builds and react-native-hash/expo/files for Expo Go.",
+    "Pair React with the app’s React Native version. Check docs/compatibility.md for Metro configuration on React Native 0.72 through 0.78.",
+    "Use the native or Expo entropy installer before generating keys or nonces. Supply an explicit private key for HMAC."
+  ]
+}
