@@ -1,4 +1,6 @@
-# Common tasks with react-native-hash
+---
+title: Recipes
+---
 
 Run `npm install react-native-hash` and check [React Native and Metro compatibility](compatibility.md#react-native-compatibility). In a linked app, follow [native setup](setup.md#react-native) before calling native methods.
 

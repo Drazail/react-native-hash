@@ -1,6 +1,6 @@
-# Cryptography
-
-[react-native-hash](../README.md) · [Setup](setup.md) · [Strings and hooks](api.md)
+---
+title: Cryptography
+---
 
 ## Algorithm imports
 

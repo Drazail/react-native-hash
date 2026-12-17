@@ -1,10 +1,12 @@
-# Files and folders
-
-[react-native-hash](../README.md) · [Setup](setup.md) · [Native 4.x API](api.md#native-methods)
+---
+title: Files and folders
+---
 
 Use `react-native-hash/files` in a linked Android or iOS app. In Expo Go, install `expo-file-system` with `npx expo install expo-file-system` and change the import to `react-native-hash/expo/files`. Both entries expose the same functions.
 
 ## Hash a file
+
+In linked Android and iOS builds, a native worker streams the file and computes its digest off the JavaScript thread. Pass a path directly to avoid loading the file into JavaScript memory. In Expo Go, the adapter can use Expo's native file digest for supported local files. Other operations stream chunks through JavaScript.
 
 ```js
 import { hashFile, hmacFile, verifyFileHmac } from "react-native-hash/files";

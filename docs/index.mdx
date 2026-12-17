@@ -1,0 +1,39 @@
+---
+title: React Native Hash
+sidebarTitle: Introduction
+description: Hash large files and entire directory trees on Android and iOS with one API. Expo development builds and Expo Go are supported too.
+---
+
+Pass a path to `hashFile`. In a linked Android or iOS app, a native worker reads the file in chunks and computes the digest off the JavaScript thread. JavaScript passes the path and algorithm and receives a hex digest. Even a multi-gigabyte video stays out of the JavaScript heap.
+
+```js
+import { hashFile } from "react-native-hash/files";
+
+export async function checksum(videoPath) {
+  return hashFile(videoPath, "SHA-256");
+}
+```
+
+<CardGroup cols={2}>
+  <Card title="Hash your first file" icon="file" href="/quickstart">
+    Install the package, select a platform and check a known digest.
+  </Card>
+  <Card title="Scan a folder tree" icon="folder-open" href="/quickstart#scan-a-folder-tree">
+    Filter by suffix and byte size, then save results in batches.
+  </Card>
+</CardGroup>
+
+## Choose your platform
+
+| Environment | File API | How it works |
+| --- | --- | --- |
+| Android | `react-native-hash/files` | Native workers stream local files and granted document URIs. |
+| iOS | `react-native-hash/files` | Native workers stream readable local paths and file URLs. |
+| Expo development build | `react-native-hash/files` | Rebuild with the module linked to use the Android or iOS implementation. |
+| Expo Go | `react-native-hash/expo/files` | Install `expo-file-system`. The adapter uses Expo's file digest when available and can stream chunks through JavaScript. |
+
+## Beyond files
+
+[Text hashing and React hooks](/api) work across these environments. For byte operations, [native acceleration](/crypto#native-providers) depends on the algorithm, input and OS. The shared engine covers unsupported profiles.
+
+See [setup](/setup) for linking and Expo, or [compare 3.x and 4.x](/3.x-vs-4.x) before upgrading.

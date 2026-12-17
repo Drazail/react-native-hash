@@ -1,0 +1,63 @@
+---
+title: Hash files and folders
+description: Compute a checksum for one download, then build a filtered inventory of a directory tree.
+---
+
+## Install and choose a build
+
+```sh
+npm install react-native-hash
+```
+
+Check [Metro settings](/compatibility) first if you use React Native 0.72–0.78.
+
+- **Android and iOS** — Install pods on iOS, then [rebuild your app](/setup#react-native) to link the native module. Expo development builds also need a rebuild.
+- **Expo Go** — Run `npx expo install expo-file-system`. Change the import in both examples to `react-native-hash/expo/files`.
+
+## Check one download
+
+Pass an absolute path or `file://` URL your app can read. On Android, you can also pass a `content://` URI with a current read grant.
+
+```js
+import { hashFile } from "react-native-hash/files";
+
+export async function matchesDownload(path, expectedHex) {
+  const actual = await hashFile(path, "SHA-256");
+  return actual === expectedHex.toLowerCase();
+}
+```
+
+Use a checksum from a trusted source. For a test fixture, save exactly three bytes, `abc`, with no newline. Compare the result with this SHA-256 digest.
+
+```text
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+A different digest returns `false`. A read failure rejects the promise. For keyed authentication, see [file HMAC verification](/recipes#verify-a-file-hmac).
+
+## Scan a folder tree
+
+Suppose a sync job needs every nonempty PDF smaller than 10 MiB, including files in subfolders. Pass the root directory once. Supply a `save` function that writes each path-to-digest map to your app's database.
+
+```js
+import { hashFilesForFolder } from "react-native-hash/files";
+
+export async function indexPdfs(folder, save, signal) {
+  await hashFilesForFolder(folder, "SHA-256", {
+    extensionFilter: ".pdf",
+    minFileSize: 0,
+    maxFileSize: 10 * 1024 * 1024,
+    batchSize: 25,
+    signal,
+    onBatch: async ({ results }) => {
+      await save(results);
+    },
+  });
+}
+```
+
+Both size limits are exclusive. A file named `report.PDF` matches, but a file exactly 10 MiB does not. Android document trees can expose opaque IDs without a suffix. Check [permissions and filter behavior](/files#filter-a-folder) for those providers.
+
+Each batch waits for `save` to finish. A scan with no matches still sends one empty map. Pass an `AbortController` signal to cancel an active scan. Use `hashFilesForFolders` with an array of roots to cover multiple directories.
+
+**Memory use.** Native workers stream the file contents in linked builds. JavaScript tracks matching paths before hashing and handles the callbacks. Batching limits the number of digests per callback, while path metadata grows with the number of files. See [batch results](/files#batch-results) for progress and cancellation.

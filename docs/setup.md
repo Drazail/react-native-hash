@@ -1,6 +1,6 @@
-# Setup
-
-[react-native-hash](../README.md) · [Files and folders](files.md) · [Cryptography](crypto.md)
+---
+title: Setup
+---
 
 For 4.1.1, use React Native 0.72.17 through 0.87.x, 0.88.2 through 0.88.x, or 0.89.x with the React version your app requires. See [compatibility and migration](compatibility.md) for installation from source and Metro settings before 0.79. Expo SDK 58 is tested with React Native 0.88.2.
 
@@ -14,7 +14,7 @@ npm install react-native-hash
 
 ## Coding agents
 
-Run `npx skills add Drazail/react-native-hash --skill react-native-hash` for project discovery, or point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](../.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
+Run `npx skills add Drazail/react-native-hash --skill react-native-hash` for project discovery, or point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](https://github.com/Drazail/react-native-hash/blob/master/.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
 
 If your agent discovers project skills, copy `node_modules/react-native-hash/.agents/skills/react-native-hash/` into your project's `.agents/skills/` directory. Refresh the copy when you upgrade the package.
 
@@ -50,7 +50,7 @@ Use the linked React Native imports in the new build.
 
 ## Jest
 
-The 4.x root API works with existing transforms. If Jest transforms dependencies, include `react-hash` alongside `react-native-hash` for the crypto imports. See the [repository configuration](../package.json).
+The 4.x root API works with existing transforms. If Jest transforms dependencies, include `react-hash` alongside `react-native-hash` for the crypto imports. See the [repository configuration](https://github.com/Drazail/react-native-hash/blob/master/package.json).
 
 ## Run the example
 

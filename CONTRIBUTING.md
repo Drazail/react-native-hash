@@ -24,6 +24,10 @@ There are other ways you can contribute without writing a single line of code. H
 
 Each of these tasks is highly impactful, and maintainers will greatly appreciate your help.
 
+## Preview the documentation site
+
+Run `npx @upstash/docs7 dev docs` from the repository root. Open the local URL printed by the CLI. Navigation lives in `docs/docs.json`. Keep the shared guides in Markdown with a single `title` line in the frontmatter. The introduction, quickstart and agent setup pages use MDX for the site. Check the sidebar, code samples and `/llms.txt` in the preview.
+
 ## Documentation for coding agents
 
 Edit the guides in `docs/` and the library description in `context7.json`. Run `npm run docs:agents` and commit the updated `llms.txt` and `llms-full.txt`. Run `node scripts/agent-docs.cjs --check` to verify them.

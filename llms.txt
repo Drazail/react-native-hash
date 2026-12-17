@@ -1,16 +1,16 @@
 # react-native-hash
 
-> Hash files and folders, verify HMACs and encrypt bytes in React Native and Expo on Android and iOS.
+> Native acceleration for Android and iOS, large file hashing off the JavaScript thread, and recursive folder scans with size and extension filters. Includes Expo adapters.
 
 ## Documentation
 
-- [Common tasks with react-native-hash](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/recipes.md)
-- [React Native Hash feature comparison](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/3.x-vs-4.x.md)
-- [Strings and hooks](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/api.md)
-- [Compatibility and migration](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/compatibility.md)
-- [Cryptography](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/crypto.md)
-- [Files and folders](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/files.md)
 - [Setup](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/setup.md)
+- [Files and folders](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/files.md)
+- [Text and React hooks](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/api.md)
+- [Cryptography](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/crypto.md)
+- [Recipes](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/recipes.md)
+- [Compatibility and migration](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/compatibility.md)
+- [3.x vs 4.x](https://raw.githubusercontent.com/Drazail/react-native-hash/master/docs/3.x-vs-4.x.md)
 
 ## Optional
 

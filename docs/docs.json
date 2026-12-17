@@ -1,0 +1,73 @@
+{
+  "$schema": "https://context7.com/schema/docs7.json",
+  "theme": "mint",
+  "name": "React Native Hash",
+  "description": "Native acceleration for Android and iOS, large file hashing off the JavaScript thread, and recursive folder scans with size and extension filters. Includes Expo adapters.",
+  "colors": {
+    "primary": "#08765F",
+    "light": "#2DD4A3",
+    "dark": "#065D4C"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/Drazail/react-native-hash",
+        "type": "github"
+      },
+      {
+        "label": "npm",
+        "href": "https://www.npmjs.com/package/react-native-hash"
+      }
+    ]
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": [
+          "index",
+          "quickstart",
+          "setup"
+        ]
+      },
+      {
+        "group": "Hashing and cryptography",
+        "pages": [
+          "files",
+          "api",
+          "crypto",
+          "recipes"
+        ]
+      },
+      {
+        "group": "Upgrades",
+        "pages": [
+          "compatibility",
+          "3.x-vs-4.x"
+        ]
+      },
+      {
+        "group": "Tools",
+        "pages": [
+          "agents"
+        ]
+      }
+    ]
+  },
+  "agentSetup": [
+    {
+      "title": "Copy skill command",
+      "description": "Run in your project to install the react-native-hash skill.",
+      "copy": "npx skills add Drazail/react-native-hash --skill react-native-hash"
+    },
+    {
+      "title": "Read the skill",
+      "href": "https://github.com/Drazail/react-native-hash/blob/master/.agents/skills/react-native-hash/SKILL.md"
+    },
+    {
+      "title": "View on Context7",
+      "href": "https://context7.com/drazail/react-native-hash"
+    }
+  ]
+}

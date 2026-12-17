@@ -1,6 +1,6 @@
-# Compatibility and migration
-
-[README](../README.md) · [3.x and 4.x comparison](3.x-vs-4.x.md) · [Setup](setup.md)
+---
+title: Compatibility and migration
+---
 
 ## Release support
 
@@ -10,6 +10,8 @@
 | 4.0.0 | Deprecated | Keep the root imports. Check Metro before switching to 4.1.x. |
 | 3.x | End-of-life | npm warns on install. [Check hook setters and rebuild](#migrate-from-3x-or-400). |
 | Earlier than 3.x | Deprecated | Review the [feature comparison](3.x-vs-4.x.md) and upgrade to 4.1.x. |
+
+<a id="install-411"></a>
 
 ## Install 4.1.1
 
@@ -49,6 +51,8 @@ The matrix checks one patch per minor. These React versions are the tested pairs
 
 [React Native 0.72 introduced opt-in package exports](https://reactnative.dev/blog/2023/06/21/package-exports-support). [React Native 0.79 enables them by default](https://reactnative.dev/blog/2025/04/08/react-native-0.79). The resolver setting is independent of the React hooks API.
 
+<a id="metro-on-react-native-073-to-078"></a>
+
 ### Metro on React Native 0.73 to 0.78
 
 Merge the resolver setting into your app's `metro.config.js`. Keep existing transformer options.
@@ -62,6 +66,8 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), {
 ```
 
 Restart Metro with `npx react-native start --reset-cache`.
+
+<a id="metro-on-react-native-072"></a>
 
 ### Metro on React Native 0.72
 
@@ -91,6 +97,8 @@ The [compatibility workflow](https://github.com/Drazail/react-native-hash/action
 On 0.72.17 and 0.79.0, the React Native CLIs detected the Android package and iOS podspec in local checks. Separate React renderer tests verified the initial and updated `useHash` and `useHmac` results with a mocked native bridge.
 
 The native jobs assemble an Android debug library (minimum API 24, x86_64) and compile the Objective-C, C and Swift sources for the iOS 15.1 simulator target. These checks do not run an app on a device. Verify native calls, file permissions and your selected algorithms in a release build. Expo SDK 58 has [separate setup instructions](setup.md#expo-go).
+
+<a id="migrate-from-3x-or-400"></a>
 
 ## Migrate from 3.x or 4.0.0
 

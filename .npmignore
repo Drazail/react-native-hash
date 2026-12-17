@@ -108,5 +108,7 @@ buck-out/
 /CONTRIBUTING.md
 
 /context7.json
+/docs/docs.json
+/docs/*.mdx
 /dist/*
 !/dist/skills/

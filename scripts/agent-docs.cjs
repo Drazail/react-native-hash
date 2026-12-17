@@ -17,16 +17,20 @@ if (process.argv.includes("--pack")) {
 
 const base = repository.baseUrl + "/blob/master/";
 const raw = base.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/");
-const docs = [
-  "docs/recipes.md",
-  ...fs.readdirSync("docs").filter(file => file.endsWith(".md") && file !== "recipes.md")
-    .sort().map(file => "docs/" + file),
-];
+// Docs7 renders both the shared Markdown guides and site-only MDX pages.
+const pages = require("../docs/docs.json").navigation.groups.flatMap(group => group.pages);
+const sources = fs.readdirSync("docs").filter(file => /\.mdx?$/.test(file));
+if (new Set(pages).size !== pages.length || sources.length !== pages.length ||
+    pages.some(page => !sources.includes(page + ".md") && !sources.includes(page + ".mdx"))) {
+  throw new Error("List each guide exactly once in docs/docs.json");
+}
+const docs = pages.map(page => "docs/" + page + ".md").filter(file => fs.existsSync(file));
 const header = "# " + name + "\n\n> " + description + "\n";
 const index = [header, "## Documentation\n"];
 const full = [header];
 for (const file of docs) {
-  const body = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim();
+  const body = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n")
+    .replace(/^---\ntitle: (.+)\n---\n/, "# $1\n").trim();
   const title = body.split("\n")[0].replace(/^# /, "");
   index.push("- [" + title + "](" + raw + file + ")");
   // Resolve document-relative links before combining the individual guides.

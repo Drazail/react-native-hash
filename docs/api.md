@@ -1,6 +1,6 @@
-# Strings and hooks
-
-[react-native-hash](../README.md) · [Files and folders](files.md) · [Cryptography](crypto.md)
+---
+title: Text and React hooks
+---
 
 ## Hash and authenticate text
 

@@ -1,0 +1,24 @@
+---
+title: Coding agents
+description: Give your coding agent the react-native-hash API, examples and migration guidance for your project.
+---
+
+## Install the skill
+
+Run this command from the app that uses `react-native-hash`. Choose the agents that should have access to the skill.
+
+```sh
+npx skills add Drazail/react-native-hash --skill react-native-hash
+```
+
+You can also [read the skill on GitHub](https://github.com/Drazail/react-native-hash/blob/master/.agents/skills/react-native-hash/SKILL.md). Ask your agent to check the installed package version and exports before editing code.
+
+## Try a prompt
+
+> Use the react-native-hash skill to scan a user-selected directory recursively for nonempty PDFs under 10 MiB. Choose the file adapter for my build, handle missing read access and save the digests in batches of 25. Test empty directories and cancellation.
+
+Check the [file filters and batch contract](/files) and the [setup instructions](/setup) for your target platform.
+
+## Find the docs
+
+Use `/drazail/react-native-hash` as the [Context7 library ID](https://context7.com/drazail/react-native-hash). For tools that read Markdown directly, use the [page index](/llms.txt) or the [complete documentation](/llms-full.txt).

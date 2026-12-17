@@ -2,7 +2,7 @@
 
 [![Install react-native-hash on skills.sh](https://skills.sh/b/drazail/react-native-hash)](https://skills.sh/drazail/react-native-hash/react-native-hash)
 
-Hash text, bytes, files, and folders in React Native. Use the same crypto functions and hooks on Android, iOS, and Expo Go.
+Hash large files on Android and iOS with native workers that keep file contents off the JavaScript thread and out of the JavaScript heap. [Scan folders recursively](docs/files.md#filter-a-folder), filter by suffix and size, and process digests in batches. Use the same file API in [Expo Go](docs/setup.md#expo-go) through the Expo adapter.
 
 ## Installation
 

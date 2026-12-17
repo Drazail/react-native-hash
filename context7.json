@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "React Native Hash",
-  "description": "Hash files and folders, verify HMACs and encrypt bytes in React Native and Expo on Android and iOS.",
+  "description": "Native acceleration for Android and iOS, large file hashing off the JavaScript thread, and recursive folder scans with size and extension filters. Includes Expo adapters.",
   "folders": [
     "docs"
   ],
