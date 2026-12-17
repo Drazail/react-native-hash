@@ -2,7 +2,7 @@
 
 [react-native-hash](../README.md) · [Files and folders](files.md) · [Cryptography](crypto.md)
 
-Use React Native `^0.88.2 || ^0.89.0` with React `^19.3.0`. Expo SDK 58 is tested with React Native 0.88.2.
+The published 4.1.0 peer ranges are React Native `^0.88.2 || ^0.89.0` and React `^19.3.0`. Expo SDK 58 is tested with React Native 0.88.2. For React Native 0.72 or 0.79, see [compatibility and migration](compatibility.md) before installing.
 
 ## Installation
 

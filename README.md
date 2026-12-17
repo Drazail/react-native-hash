@@ -8,7 +8,15 @@ Hash text, bytes, files, and folders in React Native. Use the same crypto functi
 npm install react-native-hash
 ```
 
-Supports React Native 0.88.2 through 0.88.x and 0.89.x with React 19.3. See [setup](docs/setup.md) for Expo SDK 58 and native builds.
+**4.1.x is the long-term support (LTS) line.** If you use 3.x or 4.0.0, review the [feature comparison](docs/3.x-vs-4.x.md) before upgrading.
+
+## Compatibility and migration
+
+The published 4.1.0 package declares React Native 0.88.2 through 0.88.x and 0.89.x with React 19.3. See [setup](docs/setup.md) for Expo SDK 58 and native builds.
+
+For older apps, we checked React Native 0.79.0 with React 19.0.0 and the default Metro configuration, and 0.72.17 with React 18.2.0 and a [Metro configuration for 4.1](docs/compatibility.md#metro-on-react-native-072). These pairs are outside the published peer ranges.
+
+The [migration guide](docs/compatibility.md#migrate-from-3x-or-400) covers installation, hook setters, native builds, and file batches. Version 3.0.3 is end-of-life. Earlier releases and 4.0.0 are deprecated.
 
 ## Quick start
 

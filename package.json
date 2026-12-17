@@ -529,7 +529,6 @@
   "author": {
     "name": "Drazail"
   },
-  "deprecated": false,
   "license": "Apache-2.0",
   "readmeFilename": "README.md",
   "dependencies": {
