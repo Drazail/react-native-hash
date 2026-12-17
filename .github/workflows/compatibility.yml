@@ -56,7 +56,9 @@ jobs:
           node - "$RUNNER_TEMP/package.json" <<'NODE'
           const [{files}] = require(process.argv[2]);
           const paths = files.map(file => file.path);
-          for (const file of ['index.js', 'index.d.ts', 'Package.swift', 'ios/module.modulemap',
+          for (const file of ['.AGENT', '.agents/skills/react-native-hash/SKILL.md', 'docs/setup.md',
+            ...['compatibility', 'verification', 'performance'].map(name => '.agents/skills/react-native-hash/references/' + name + '.md'),
+            'index.js', 'index.d.ts', 'Package.swift', 'ios/module.modulemap',
             'mobile/entropy.d.ts', 'mobile/entropy.cjs', 'mobile/native-entropy.cjs', 'mobile/expo-entropy.cjs',
             'mobile/classic.cjs', 'mobile/classic.mjs', 'mobile/native-files.cjs', 'mobile/expo-files.cjs',
             'ios/engine/react_hash.c', 'ios/engine/LICENSE', 'android/src/main/cpp/stream_jni.c',
@@ -65,7 +67,7 @@ jobs:
             'android/src/main/java/com/drazail/RNHash/RnHashModule.java']) {
             if (!paths.includes(file)) throw new Error('Missing package file: ' + file);
           }
-          if (paths.some(path => /^(Plans\/|\.github\/|\.AGENT$|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
+          if (paths.some(path => /^(Plans\/|\.github\/|AGENTS\.md$|example\/|__tests__\/)/.test(path))) {
             throw new Error('Development files were included in the npm package');
           }
           NODE

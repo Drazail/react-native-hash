@@ -7,6 +7,8 @@ buildscript {
     repositories {
         google()
         mavenCentral()
+        // GitHub-hosted runners sometimes receive missing artifacts from Maven Central.
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
     }
     dependencies {
         classpath "com.android.tools.build:gradle:${modern ? '9.2.1' : (rn == '0.72.17' ? '7.4.2' : '8.8.2')}"

@@ -2,7 +2,7 @@
 
 [react-native-hash](../README.md) · [Files and folders](files.md) · [Cryptography](crypto.md)
 
-The published 4.1.0 peer ranges are React Native `^0.88.2 || ^0.89.0` and React `^19.3.0`. Expo SDK 58 is tested with React Native 0.88.2. For React Native 0.72 or 0.79, see [compatibility and migration](compatibility.md) before installing.
+For 4.1.1, use React Native 0.72.17 through 0.87.x, 0.88.2 through 0.88.x, or 0.89.x with the React version your app requires. See [compatibility and migration](compatibility.md) for installation from source and Metro settings before 0.79. Expo SDK 58 is tested with React Native 0.88.2.
 
 ## Installation
 
@@ -11,6 +11,12 @@ The file, crypto, and Expo imports require 4.1.0 or later.
 ```sh
 npm install react-native-hash
 ```
+
+## Coding agents
+
+Point your agent to `node_modules/react-native-hash/.AGENT`. It links to the [react-native-hash skill](../.agents/skills/react-native-hash/SKILL.md), which covers Metro configuration, upgrades, React hooks, native and Expo imports, file permissions, secure randomness and tests.
+
+If your agent discovers project skills, copy `node_modules/react-native-hash/.agents/skills/react-native-hash/` into your project's `.agents/skills/` directory. Refresh the copy when you upgrade the package.
 
 ## React Native
 
@@ -48,11 +54,11 @@ The 4.x root API works with existing transforms. If Jest transforms dependencies
 
 ## Run the example
 
-From the repository root, run `npm pack`. Copy [`example/`](https://github.com/Drazail/react-native-hash/tree/4.1.0/example) outside the repository. In the copy, install the tarball using the filename printed by npm.
+From the repository root, run `npm pack`. Copy [`example/`](https://github.com/Drazail/react-native-hash/tree/4.1.1/example) outside the repository. In the copy, install the tarball using the filename printed by npm.
 
 ```sh
-npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.1.0.tgz
+npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.1.1.tgz
 npm run android
 ```
 
-On macOS, run `bundle install` in the copy, `bundle exec pod install` in its `ios/` directory, then `npm run ios` from the copy. Supply readable paths for the [example app](https://github.com/Drazail/react-native-hash/blob/4.1.0/example/App.js) file and folder buttons.
+On macOS, run `bundle install` in the copy, `bundle exec pod install` in its `ios/` directory, then `npm run ios` from the copy. Supply readable paths for the [example app](https://github.com/Drazail/react-native-hash/blob/4.1.1/example/App.js) file and folder buttons.

@@ -1,0 +1,8 @@
+# Cryptographic interoperability and review
+
+Check `await JSHash("abc", "SHA-256")` against `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`. Compare a known HMAC and verify a changed tag fails. For hook changes test a second input after mount. For file changes test a readable file, an empty directory and a denied path on each target platform. Bundle the actual imports for Android and iOS, then exercise native calls in a rebuilt app. A JS fallback check alone cannot verify native linking.
+
+- Record the exact input bytes, encoding, algorithm profile and output format. For authenticated encryption check key, nonce and tag sizes, associated data and packet layout. Verify known answers or use independent implementations in both directions. Two entry points using the same engine only establish API parity.
+- Exercise malformed inputs, sliced views, concurrent requests, changed tags, truncated packets and missing entropy. Compare portable and native paths. Check that cancelling one scan leaves the other running and that empty results settle.
+- Test reactive updates after rendering and overlapping action calls with rejection and unmount. Keep key generation, encryption and signing out of mount effects.
+- For package changes, run `npm test -- --runInBand --coverage=false` and `node scripts/stage-native-engine.cjs` from the repository. The latter checks staged source checksums without replacing the files. Inspect the packed-entry tests and mobile smoke checks in `.github/workflows/compatibility.yml` for the affected providers. Identify the tarball, OS, React Native and Expo versions, backend exercised and any untested paths.

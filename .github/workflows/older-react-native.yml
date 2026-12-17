@@ -74,7 +74,15 @@ jobs:
           packages: 'platforms;android-${{ matrix.platform || matrix.sdk }} build-tools;${{ matrix.sdk }}.0.0 ndk;27.1.12297006 cmake;3.22.1'
       - name: Assemble the Android library against the selected React Native version
         working-directory: ${{ runner.temp }}/consumer
-        run: gradle :hash:assembleDebug --no-daemon -Pandroid.useAndroidX=true
+        run: |
+          set -o pipefail
+          args=(:hash:assembleDebug --no-daemon -Pandroid.useAndroidX=true)
+          if ! gradle "${args[@]}" 2>&1 | tee gradle.log; then
+            # Retry transient Maven resolution failures once. Keep compilation errors visible.
+            grep -Eq 'Could not (resolve|find|download)' gradle.log || exit 1
+            sleep 15
+            gradle "${args[@]}" --refresh-dependencies
+          fi
 
   ios:
     name: iOS sources against each React Native header set
