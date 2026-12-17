@@ -1,0 +1,3 @@
+rootProject.name = 'HashCompatibility'
+include ':hash'
+project(':hash').projectDir = file('node_modules/react-native-hash/android')

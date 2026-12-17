@@ -1,0 +1,118 @@
+name: React Native compatibility matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [next]
+    paths:
+      - '.github/workflows/older-react-native.yml'
+      - 'scripts/compatibility/**'
+  pull_request:
+    paths:
+      - '.github/workflows/older-react-native.yml'
+      - 'scripts/compatibility/**'
+      - 'package.json'
+      - 'mobile/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'index.js'
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: versions
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const versions = Object.keys(require('./scripts/compatibility/matrix.json'));
+          const include = versions.map(rn => {
+            const minor = Number(rn.split('.')[1]);
+            if (minor === 72) return {rn, gradle: '8.0.1', sdk: 33};
+            if (minor < 80) return {rn, gradle: '8.13', sdk: 35};
+            return {rn, gradle: '9.4.1', sdk: 37, platform: "37.0"};
+          });
+          console.log('matrix=' + JSON.stringify({include}));
+          NODE
+
+  consumer:
+    needs: versions
+    name: RN ${{ matrix.rn }} bundles and Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install the packed candidate with strict peer checks
+        run: |
+          archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          cp -R scripts/compatibility "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          node install.cjs "${{ matrix.rn }}" "$RUNNER_TEMP/$archive"
+      - name: Check Android and iOS bundles, Hermes compilation and JS fallback
+        working-directory: ${{ runner.temp }}/consumer
+        run: node check.cjs
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-${{ matrix.platform || matrix.sdk }} build-tools;${{ matrix.sdk }}.0.0 ndk;27.1.12297006 cmake;3.22.1'
+      - name: Assemble the Android library against the selected React Native version
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          set -o pipefail
+          args=(:hash:assembleDebug --no-daemon -Pandroid.useAndroidX=true)
+          if ! gradle "${args[@]}" 2>&1 | tee gradle.log; then
+            # Retry transient Maven resolution failures once. Keep compilation errors visible.
+            grep -Eq 'Could not (resolve|find|download)' gradle.log || exit 1
+            sleep 15
+            gradle "${args[@]}" --refresh-dependencies
+          fi
+
+  ios:
+    name: iOS sources against each React Native header set
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Compile Objective-C, C and Swift for the simulator
+        run: |
+          archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          versions=$(node -p "Object.keys(require('./scripts/compatibility/matrix.json')).join(' ')")
+          cd "$RUNNER_TEMP"
+          mkdir -p node_modules/react-native-hash
+          tar -xzf "$archive" -C node_modules/react-native-hash --strip-components=1
+          failed=0
+          for rn in $versions; do
+            echo "::group::RN $rn"
+            mkdir -p "$rn/node_modules/react-native"
+            cd "$rn"
+            ln -s "$RUNNER_TEMP/node_modules/react-native-hash" node_modules/react-native-hash
+            headers=$(npm pack "react-native@$rn" --ignore-scripts --silent)
+            tar -xzf "$headers" -C node_modules/react-native --strip-components=1
+            if ! bash "$GITHUB_WORKSPACE/scripts/compatibility/ios.sh"; then
+              echo "::error::RN $rn failed iOS compilation"
+              failed=1
+            fi
+            cd ..
+            echo "::endgroup::"
+          done
+          exit "$failed"

@@ -8,7 +8,22 @@ Hash text, bytes, files, and folders in React Native. Use the same crypto functi
 npm install react-native-hash
 ```
 
-Supports React Native 0.88.2 through 0.88.x and 0.89.x with React 19.3. See [setup](docs/setup.md) for Expo SDK 58 and native builds.
+**4.1.x is the long-term support (LTS) line.** The wider peer ranges below start in **4.1.1**. Check the version in your lockfile. If the registry still resolves 4.1.0, see [how to install the 4.1.1 source release](docs/compatibility.md#install-411).
+
+### Migration cheat sheet
+
+Keep the React version required by your React Native app. For exact version pairs and copyable settings, see [Compatibility and migration](docs/compatibility.md).
+
+| Your app | What to do for 4.1.1 |
+| --- | --- |
+| React Native 0.72.17 or later in 0.72.x | [Enable Metro package exports](docs/compatibility.md#metro-on-react-native-072). Also disable inline requires for byte and file imports. |
+| React Native 0.73–0.78 | [Enable Metro package exports](docs/compatibility.md#metro-on-react-native-073-to-078) and restart Metro. |
+| React Native 0.79–0.87, 0.88.2+ in 0.88.x, or 0.89.x | Use the default React Native Metro configuration. |
+| React Native 0.88.0 or 0.88.1 | Upgrade to 0.88.2 or later in 0.88.x first. |
+| Upgrading from 3.x or 4.0.0 | Keep root imports. [Check hook setters](docs/compatibility.md#migrate-from-3x-or-400), set iOS to 15.1 or later, reinstall pods and rebuild both apps. |
+| Upgrading from 4.1.0 | Keep existing API calls. Apply the Metro settings above for your React Native version. |
+
+See the [3.x and 4.x comparison](docs/3.x-vs-4.x.md) for API changes and [setup](docs/setup.md) for native builds and Expo SDK 58.
 
 ## Quick start
 

@@ -1,0 +1,27 @@
+buildscript {
+    ext.rn = new groovy.json.JsonSlurper().parse(file('node_modules/react-native/package.json')).version
+    ext.modern = rn.tokenize('.')[1].toInteger() >= 80
+    ext.compileSdkVersion = modern ? 37 : (rn == '0.72.17' ? 33 : 35)
+    ext.buildToolsVersion = "${compileSdkVersion}.0.0"
+    ext.minSdkVersion = 24
+    repositories {
+        google()
+        mavenCentral()
+        // GitHub-hosted runners sometimes receive missing artifacts from Maven Central.
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+    }
+    dependencies {
+        classpath "com.android.tools.build:gradle:${modern ? '9.2.1' : (rn == '0.72.17' ? '7.4.2' : '8.8.2')}"
+    }
+}
+
+project(':hash') {
+    // Supply the RN version that the app Gradle plugin would normally select.
+    configurations.configureEach {
+        resolutionStrategy.force "com.facebook.react:react-android:${rootProject.ext.rn}"
+    }
+    plugins.withId('com.android.library') {
+        android.ndkVersion = '27.1.12297006'
+        android.defaultConfig.ndk.abiFilters.add('x86_64')
+    }
+}

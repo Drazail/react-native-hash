@@ -76,7 +76,17 @@ buck-out/
 
 # Local planning and agent guidance
 /Plans/
-/.AGENT
+/.agents/*
+!/.agents/skills/
+.agents/skills/*
+!/.agents/skills/react-native-hash/
+.agents/skills/react-native-hash/*
+!/.agents/skills/react-native-hash/SKILL.md
+!/.agents/skills/react-native-hash/references/
+.agents/skills/react-native-hash/references/*
+!/.agents/skills/react-native-hash/references/compatibility.md
+!/.agents/skills/react-native-hash/references/verification.md
+!/.agents/skills/react-native-hash/references/performance.md
 /AGENTS.md
 
 # Repository and contributor tooling
