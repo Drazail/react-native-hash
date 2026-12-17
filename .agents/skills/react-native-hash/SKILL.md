@@ -7,10 +7,12 @@ description: Use react-native-hash to hash files and folders on Android or iOS, 
 
 ## Using the package
 
-Check the app's lockfile, installed export map and declarations. The installed `docs/` directory matches that package. These links point to the 4.1.1 source release.
+See the [online documentation](https://react-native-hash.docs7.io/) and [guide for coding agents](https://react-native-hash.docs7.io/agents).
 
-- Start with [setup](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/setup.md) for native linking, Expo and Jest. Read [compatibility and migration](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/compatibility.md) for React pairs and Metro settings. For a 3.x app, consult the [feature comparison](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/3.x-vs-4.x.md).
-- Use the [text and hook API](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/api.md) for legacy callers, [crypto imports](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/crypto.md) for bytes, providers and keys, and [files and folders](https://github.com/Drazail/react-native-hash/blob/4.1.1/docs/files.md) for permissions, filters and batch behavior.
+Check the app's lockfile, installed export map and declarations. The installed `docs/` directory matches that package. These links point to the 4.1.2 source release.
+
+- Start with [setup](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/setup.md) for native linking, Expo and Jest. Read [compatibility and migration](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/compatibility.md) for React pairs and Metro settings. For a 3.x app, consult the [feature comparison](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/3.x-vs-4.x.md).
+- Use the [text and hook API](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/api.md) for legacy callers, [crypto imports](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/crypto.md) for bytes, providers and keys, and [files and folders](https://github.com/Drazail/react-native-hash/blob/4.1.2/docs/files.md) for permissions, filters and batch behavior.
 
 ## Select an API
 

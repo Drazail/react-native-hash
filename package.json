@@ -1,8 +1,8 @@
 {
   "name": "react-native-hash",
   "title": "React Native Hash",
-  "version": "4.1.1",
-  "description": "Hashing, file digests, and cryptography hooks for React Native and Expo",
+  "version": "4.1.2",
+  "description": "Native file hashing for Android and iOS, recursive folder scans with size and extension filters, and cryptography hooks for React Native and Expo",
   "main": "index.js",
   "exports": {
     ".": {
@@ -502,6 +502,7 @@
     "docs:agents": "node scripts/agent-docs.cjs",
     "prepare": "node scripts/build-crypto-entries.cjs && node scripts/agent-docs.cjs --pack"
   },
+  "homepage": "https://react-native-hash.docs7.io/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Drazail/react-native-hash.git",
@@ -535,7 +536,12 @@
     "blake3",
     "aes-gcm",
     "cryptography",
-    "agent-skills"
+    "agent-skills",
+    "folder-hash",
+    "directory-hash",
+    "file-checksum",
+    "native-hashing",
+    "expo-go"
   ],
   "author": {
     "name": "Drazail"
@@ -543,7 +549,7 @@
   "license": "Apache-2.0",
   "readmeFilename": "README.md",
   "dependencies": {
-    "react-hash": "1.1.1"
+    "react-hash": "1.1.2"
   },
   "peerDependencies": {
     "expo-crypto": "~58.0.9",

@@ -2,7 +2,7 @@
 title: Setup
 ---
 
-For 4.1.1, use React Native 0.72.17 through 0.87.x, 0.88.2 through 0.88.x, or 0.89.x with the React version your app requires. See [compatibility and migration](compatibility.md) for installation from source and Metro settings before 0.79. Expo SDK 58 is tested with React Native 0.88.2.
+For 4.1.2, use React Native 0.72.17 through 0.87.x, 0.88.2 through 0.88.x, or 0.89.x with the React version your app requires. See [compatibility and migration](compatibility.md) for installation from source and Metro settings before 0.79. Expo SDK 58 is tested with React Native 0.88.2.
 
 ## Installation
 
@@ -54,11 +54,11 @@ The 4.x root API works with existing transforms. If Jest transforms dependencies
 
 ## Run the example
 
-From the repository root, run `npm pack`. Copy [`example/`](https://github.com/Drazail/react-native-hash/tree/4.1.1/example) outside the repository. In the copy, install the tarball using the filename printed by npm.
+From the repository root, run `npm pack`. Copy [`example/`](https://github.com/Drazail/react-native-hash/tree/4.1.2/example) outside the repository. In the copy, install the tarball using the filename printed by npm.
 
 ```sh
-npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.1.1.tgz
+npm install --save --package-lock=false /absolute/path/to/react-native-hash-4.1.2.tgz
 npm run android
 ```
 
-On macOS, run `bundle install` in the copy, `bundle exec pod install` in its `ios/` directory, then `npm run ios` from the copy. Supply readable paths for the [example app](https://github.com/Drazail/react-native-hash/blob/4.1.1/example/App.js) file and folder buttons.
+On macOS, run `bundle install` in the copy, `bundle exec pod install` in its `ios/` directory, then `npm run ios` from the copy. Supply readable paths for the [example app](https://github.com/Drazail/react-native-hash/blob/4.1.2/example/App.js) file and folder buttons.

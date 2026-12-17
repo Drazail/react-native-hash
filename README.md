@@ -4,6 +4,8 @@
 
 Hash large files on Android and iOS with native workers that keep file contents off the JavaScript thread and out of the JavaScript heap. [Scan folders recursively](docs/files.md#filter-a-folder), filter by suffix and size, and process digests in batches. Use the same file API in [Expo Go](docs/setup.md#expo-go) through the Expo adapter.
 
+[Documentation](https://react-native-hash.docs7.io/) · [Quickstart](https://react-native-hash.docs7.io/quickstart) · [Coding agents](https://react-native-hash.docs7.io/agents) · [Context7](https://context7.com/drazail/react-native-hash)
+
 ## Installation
 
 ```sh
@@ -16,7 +18,7 @@ npm install react-native-hash
 
 Keep the React version required by your React Native app. For exact version pairs and copyable settings, see [Compatibility and migration](docs/compatibility.md).
 
-| Your app | What to do for 4.1.1 |
+| Your app | What to do for 4.1.2 |
 | --- | --- |
 | React Native 0.72.17 or later in 0.72.x | [Enable Metro package exports](docs/compatibility.md#metro-on-react-native-072). Also disable inline requires for byte and file imports. |
 | React Native 0.73–0.78 | [Enable Metro package exports](docs/compatibility.md#metro-on-react-native-073-to-078) and restart Metro. |
@@ -34,6 +36,8 @@ Install the [react-native-hash skill](.agents/skills/react-native-hash/SKILL.md)
 ```sh
 npx skills add Drazail/react-native-hash --skill react-native-hash
 ```
+
+To discover skills from installed npm packages, run `npx skills sync --dry-run` in your project. Run `npx skills sync` to install your selection.
 
 See [common tasks](docs/recipes.md), the [documentation index](llms.txt) or the [full text for agents](llms-full.txt).
 

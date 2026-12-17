@@ -6,30 +6,31 @@ title: Compatibility and migration
 
 | react-native-hash | Status | Upgrade advice |
 | --- | --- | --- |
-| 4.1.x | Long-term support (LTS) | Use [4.1.1](#install-411) for the wider React Native peer range. |
+| 4.1.x | Long-term support (LTS) | Use [4.1.2](#install-412) for the wider React Native peer range. |
 | 4.0.0 | Deprecated | Keep the root imports. Check Metro before switching to 4.1.x. |
 | 3.x | End-of-life | npm warns on install. [Check hook setters and rebuild](#migrate-from-3x-or-400). |
 | Earlier than 3.x | Deprecated | Review the [feature comparison](3.x-vs-4.x.md) and upgrade to 4.1.x. |
 
 <a id="install-411"></a>
+<a id="install-412"></a>
 
-## Install 4.1.1
+## Install 4.1.2
 
-Install with `npm install react-native-hash@4.1.1` and verify with `npm ls react-native-hash`. Follow the [native setup steps](setup.md#react-native).
+Install with `npm install react-native-hash@4.1.2` and verify with `npm ls react-native-hash`. Follow the [native setup steps](setup.md#react-native).
 
 To build from source instead, use the GitHub tag in a separate directory. The package's prepare script generates the crypto imports.
 
 ```sh
-git clone --depth 1 --branch 4.1.1 https://github.com/Drazail/react-native-hash.git
+git clone --depth 1 --branch 4.1.2 https://github.com/Drazail/react-native-hash.git
 cd react-native-hash
 npm pack
 ```
 
-In your app, run `npm install /absolute/path/to/react-native-hash-4.1.1.tgz`. Keep the tarball accessible to other developers and CI if the lockfile points to it. Follow the [native setup steps](setup.md#react-native) after installation.
+In your app, run `npm install /absolute/path/to/react-native-hash-4.1.2.tgz`. Keep the tarball accessible to other developers and CI if the lockfile points to it. Follow the [native setup steps](setup.md#react-native) after installation.
 
 ## React Native compatibility
 
-Version 4.1.1 accepts React `^18.2.0 || ^19.0.0` and React Native `>=0.72.17 <0.88.0 || ^0.88.2 || ^0.89.0`. Use the React version required by your React Native release. React Native 0.88.0 and 0.88.1 remain outside the supported range. Version 4.1.0 declared React `^19.3.0` and React Native `^0.88.2 || ^0.89.0`.
+Versions 4.1.1 and 4.1.2 accept React `^18.2.0 || ^19.0.0` and React Native `>=0.72.17 <0.88.0 || ^0.88.2 || ^0.89.0`. Use the React version required by your React Native release. React Native 0.88.0 and 0.88.1 remain outside the supported range. Version 4.1.0 declared React `^19.3.0` and React Native `^0.88.2 || ^0.89.0`.
 
 The matrix checks one patch per minor. These React versions are the tested pairs.
 
@@ -102,7 +103,7 @@ The native jobs assemble an Android debug library (minimum API 24, x86_64) and c
 
 ## Migrate from 3.x or 4.0.0
 
-1. **Choose the package and React Native versions.** [Install 4.1.1](#install-411) in a branch of your app. Check your React version and apply the Metro settings above before starting the bundler.
+1. **Choose the package and React Native versions.** [Install 4.1.2](#install-412) in a branch of your app. Check your React version and apply the Metro settings above before starting the bundler.
 2. **Keep the root API.** Existing imports of `JSHash`, `JSHmac`, `CONSTANTS`, `useHash`, `useHmac`, and the default `RNHash` can stay. Keep the same algorithm names and argument order to preserve existing digests. Pass your own secret to `useHmac`. The root hook retains the public default key. The separate `/hooks` version waits for a secret.
 3. **Check TypeScript callers.** The 3.0.3 declarations reversed two hook setters. At runtime the order has always been `[digest, setAlgorithm, setMessage]`, with `setSecret` fourth for HMAC. In 4.x the setters return `void`. Read the digest on a subsequent render. It can be `undefined` initially.
 4. **Rebuild the native app.** Set the iOS deployment target to at least 15.1, install pods, then rebuild Android and iOS. Both 3.0.3 and 4.0.0 shipped only a sample iOS module. Version 4.1.x provides the hashing methods. Follow [setup](setup.md#react-native) before calling them.
