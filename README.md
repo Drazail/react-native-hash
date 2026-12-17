@@ -1,7 +1,5 @@
 # react-native-hash
 
-[![Install react-native-hash on skills.sh](https://skills.sh/b/drazail/react-native-hash)](https://skills.sh/drazail/react-native-hash/react-native-hash)
-
 Hash large files on Android and iOS with native workers that keep file contents off the JavaScript thread and out of the JavaScript heap. [Scan folders recursively](docs/files.md#filter-a-folder), filter by suffix and size, and process digests in batches. Use the same file API in [Expo Go](docs/setup.md#expo-go) through the Expo adapter.
 
 [Documentation](https://react-native-hash.docs7.io/) · [Quickstart](https://react-native-hash.docs7.io/quickstart) · [Coding agents](https://react-native-hash.docs7.io/agents) · [Context7](https://context7.com/drazail/react-native-hash)
